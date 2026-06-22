@@ -1,15 +1,15 @@
 ---
 paths:
-  - "bot/pipeline/**"
+  - "backend/pipeline/**"
 ---
 
 # Pipeline Experiment Rules
 
-Conventions for working in `bot/pipeline/<category>/case*/` directories — directory layout, experiment discipline, long-running training, and evaluation. `<category>` currently has three families: `rulebase/`, `imitation/`, and `reinforce/`. Case numbers are assigned **independently per category** starting from 1 (rulebase/case1 and imitation/case1 are unrelated).
+Conventions for working in `backend/pipeline/<category>/case*/` directories — directory layout, experiment discipline, long-running training, and evaluation. `<category>` currently has three families: `rulebase/`, `imitation/`, and `reinforce/`. Case numbers are assigned **independently per category** starting from 1 (rulebase/case1 and imitation/case1 are unrelated).
 
-> **Submit constraints live in [`submit.md`](submit.md).** The Kaggle-runnable structure (`main.py` entrypoint, relative imports, `.submitignore`, dry-run verification) is loaded only when you edit `bot/src/submit/**` or run `dev/submit`. When creating or editing a submittable case, read `submit.md`.
+> **Submit constraints live in [`submit.md`](submit.md).** The Kaggle-runnable structure (`main.py` entrypoint, relative imports, `.submitignore`, dry-run verification) is loaded only when you edit `backend/src/submit/**` or run `dev/submit`. When creating or editing a submittable case, read `submit.md`.
 
-Path notation below uses `bot/` as the anchor (`pipeline/<category>/case<N>/...`). `uv run ...` / `dev/submit ...` are expected to execute with `bot/` as the working directory.
+Path notation below uses `backend/` as the anchor (`pipeline/<category>/case<N>/...`). `uv run ...` / `dev/submit ...` are expected to execute with `backend/` as the working directory.
 
 ## Directory layout
 
@@ -29,7 +29,7 @@ case<N>/
 
 ### Cross-case independence rule
 
-Cases must remain self-contained. **Never** import from another case (`from pipeline.rulebase.case2.* import ...` inside `case1/`). When the same helper is needed in multiple cases, copy it into each — duplication is preferred to cross-case coupling. Shared development utilities live in `bot/src/` (e.g. `src/evaluate/`, `src/utils/repo_root.py`) and are imported only from `evaluation/` / `training/` (excluded from submission tar).
+Cases must remain self-contained. **Never** import from another case (`from pipeline.rulebase.case2.* import ...` inside `case1/`). When the same helper is needed in multiple cases, copy it into each — duplication is preferred to cross-case coupling. Shared development utilities live in `backend/src/` (e.g. `src/evaluate/`, `src/utils/repo_root.py`) and are imported only from `evaluation/` / `training/` (excluded from submission tar).
 
 ## Experiment discipline
 

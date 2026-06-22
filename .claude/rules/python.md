@@ -6,31 +6,32 @@ paths:
 
 # Python Rules
 
-**General Python rules** for editing `.py` / `.ipynb` files in this repository. Auto-loaded across every region that contains Python code (`bot/`, `pipeline/`, tests, notebooks, etc.).
+**General Python rules** for editing `.py` / `.ipynb` files in this repository. Auto-loaded across every region that contains Python code (`backend/`, `pipeline/`, tests, notebooks, etc.).
 
-For case-directory submit structure see `.claude/rules/bot/pipeline.md`. For pytest conventions see `.claude/rules/bot/tests.md`.
+For case-directory submit structure see `.claude/rules/backend/pipeline.md`. For pytest conventions see `.claude/rules/backend/tests.md`.
 
-`pyproject.toml` / `uv.lock` / `.python-version` sit at `bot/` root, and `uv run ...` commands are expected to execute from `bot/`.
+`pyproject.toml` / `uv.lock` / `.python-version` sit at `backend/` root, and `uv run ...` commands are expected to execute from `backend/`.
 
-## Bot Module Architecture (`bot/src/**`)
+## Backend Module Architecture (`backend/src/**`)
 
-`bot/src/` holds the shared **development** libraries (not submitted to Kaggle).
+`backend/src/` holds the shared **development** libraries (not submitted to Kaggle).
 Each subdirectory is exposed as a top-level package via `[tool.hatch.build.targets.wheel] packages`, so imports are bare (`from utils.repo_root import ...`, `from dataset...`):
 
 ```
-bot/src/
+backend/src/
   submit/          Kaggle submission packaging / validation / quota (python -m submit)
   dataset/         Selfplay & Kaggle-episode data pipeline (python -m dataset)
   evaluate/        Cross-case eval (metrics, vs_baseline, snapshot_update)
-  utils/           Shared utilities (repo_root, fleet kinematics, trajectory safety, gpu_bench)
+  utils/           Shared utilities (repo_root, gpu_bench, etc.)
+  simulate/        cabt 対戦シミュレーションのラッパー
   gpu/             GPU provider CLIs (one subpackage per provider):
     vast/          Vast.ai GPU pod control CLI (python -m gpu.vast)
     runpod/        RunPod GPU pod control CLI (python -m gpu.runpod)
     kaggle/        Kaggle Notebook GPU training CLI (python -m gpu.kaggle)
 ```
 
-Agent implementations live under `bot/pipeline/<family>/case<N>/` (see
-`.claude/rules/bot/pipeline.md`).
+Agent implementations live under `backend/pipeline/<family>/case<N>/` (see
+`.claude/rules/backend/pipeline.md`).
 
 ### Module Design Principles
 
@@ -71,20 +72,25 @@ def select_action(obs) -> Any:
     ...
 ```
 
-## Numerics & Performance Conventions
+## Agent Performance Conventions
 
-- Vectorize board computations (compute relative positions of fleets/planets in bulk via NumPy)
-- The per-turn budget is 1 second (`actTimeout=1`); avoid Python loops and dynamic allocation on hot paths
-- Cache future positions of orbital planets and comets at initialization time
-- Declare magic numbers (`boardSize=100.0`, `sunRadius=10.0`, etc.) as constants
+ポケモンカードは離散的な不完全情報ゲーム。各決定で `cabt` エンジンが合法手リストを提示し、エージェントはそのインデックスを返す（`agent(obs_dict) -> list[int]`）。連続盤面のベクトル化ではなく、**探索・推論の時間予算** が制約になる。
+
+- 時間予算は **1マッチあたり最大10分／プレイヤー**（タイムアウトは敗北）。1手ごとの探索深さ・反復回数はこの累積予算に収まるよう設計する
+- **絶対にクラッシュしない**: 例外時も必ず合法手のフォールバック（例: 合法手リストの先頭インデックス）を返す
+- 重い前計算（カードのルックアップテーブル、デッキ統計）は初手の前に一度だけ行いキャッシュする
+- マジックナンバー（手札上限・サイド枚数 `PRIZE_COUNT=6`・デッキ枚数 `DECK_SIZE=60` 等）は定数として宣言する
+- 局面評価をベクトル化する場合は NumPy でまとめて計算し、ホットパスでの Python ループ・動的確保を避ける
 - Use `pathlib.Path` for file paths
 
 ```python
-# GOOD: vectorized
-import numpy as np
-
-def distances(fleets_xy: np.ndarray, planet_xy: np.ndarray) -> np.ndarray:
-    return np.linalg.norm(fleets_xy - planet_xy, axis=1)
+# GOOD: 例外時も必ず合法手を返す（クラッシュ＝敗北を避ける）
+def agent(obs_dict: dict) -> list[int]:
+    legal_options = obs_dict["legal_options"]
+    try:
+        return select_best(obs_dict)
+    except Exception:  # noqa: BLE001 — never crash on the ladder
+        return [0]  # fall back to the first legal option
 ```
 
 ## Error Handling

@@ -5,7 +5,7 @@ paths:
 
 # Command Execution Rules
 
-Conventions for running scripts and tooling in this repository. Prefer the wrappers under `dev/` over invoking `uv` / `dvc` / package managers directly: the wrappers `cd` into `bot/` and pin the right interpreter, so the same command works from any worktree.
+Conventions for running scripts and tooling in this repository. Prefer the wrappers under `dev/` over invoking `uv` / `dvc` / package managers directly: the wrappers `cd` into `backend/` and pin the right interpreter, so the same command works from any worktree.
 
 ## Top-level Commands
 
@@ -58,7 +58,7 @@ dev/vast promote <run_id>
 dev/vast cost-report --month 2026-04
 ```
 
-Candidate weights are saved to `data/output/models/imitation/case1/runs/<run_id>/best.pt` and managed via DVC/S3. `policy/weights.pt` (the canonical Kaggle submit weights) is updated only when `dev/vast promote` runs. `VAST_API_KEY` is recorded in `bot/.env`. See [`docs/plans/vast-ai-basis/`](../../docs/plans/vast-ai-basis/) for details.
+Candidate weights are saved to `data/output/models/imitation/case1/runs/<run_id>/best.pt` and managed via DVC/S3. `policy/weights.pt` (the canonical Kaggle submit weights) is updated only when `dev/vast promote` runs. `VAST_API_KEY` is recorded in `backend/.env`. See [`docs/plans/vast-ai-basis/`](../../docs/plans/vast-ai-basis/) for details.
 
 ## RunPod GPU Training
 
@@ -129,7 +129,7 @@ dev/runpod status <run_id> --case caseN
 # SSH connection (proxy=ssh.runpod.io by default; direct=TCP/22 public port also possible)
 dev/runpod ssh <run_id> [--case caseN] [--via proxy|direct] [--key PATH] [--exec "<cmd>"]
 
-# Code sync (over rsync, bot/ only; excludes .venv / data / __pycache__ etc.)
+# Code sync (over rsync, backend/ only; excludes .venv / data / __pycache__ etc.)
 dev/runpod sync <run_id> [--case caseN] --push [--dry-run] [--delete]
 dev/runpod sync <run_id> [--case caseN] --pull
 
@@ -144,16 +144,16 @@ For a comparison of oneshot mode (`dev/runpod train`) vs interactive mode (`dev/
 A third GPU training platform alongside Vast.ai / RunPod. It uses the **free GPU tier (T4x2 / P100, 30h/week)** of Kaggle Notebooks (Save & Run All batch execution) to run training at zero cost. It has a 9h GPU cap and a limit of ~5 concurrent kernels; unsuitable for long RL runs but good for small imitation cases.
 
 ```bash
-# 0) (first time only) Add the Kaggle API key to bot/.env
+# 0) (first time only) Add the Kaggle API key to backend/.env
 #    https://www.kaggle.com/settings → Create New API Token to get kaggle.json, then
-#    add KAGGLE_USERNAME=<your-username> and KAGGLE_KEY=<your-key> to bot/.env
-# 1) (first time only) Upload bot/ as a Kaggle Dataset
+#    add KAGGLE_USERNAME=<your-username> and KAGGLE_KEY=<your-key> to backend/.env
+# 1) (first time only) Upload backend/ as a Kaggle Dataset
 dev/kaggle dataset push --commit-sha "$(git rev-parse HEAD)"
 
 # 2) commit & push, then launch on Kaggle
 git push origin <branch>
 dev/kaggle train "$(git rev-parse HEAD)" --case case1 --accelerator gpu-t4x2 --watch
-#   → push the bot/ snapshot as a new dataset version
+#   → push the backend/ snapshot as a new dataset version
 #   → auto-generate the notebook → push the kernel
 #   → --watch polls QUEUED → RUNNING → COMPLETE / ERROR
 
@@ -177,7 +177,7 @@ dev/kaggle dataset push --label "<note>"  # record the commit SHA in version_not
 dev/kaggle dataset status                 # current dataset's processing state
 ```
 
-Artifacts are saved under the same `data/output/models/imitation/case<N>/runs/<run_id>/` as Vast.ai / RunPod, and the DVC/S3 remote is shared. The `kaggle_kernel_meta` field in `run.json` distinguishes runs that went through Kaggle. `KAGGLE_USERNAME` / `KAGGLE_KEY` go in `bot/.env`; the key is issued at <https://www.kaggle.com/settings>.
+Artifacts are saved under the same `data/output/models/imitation/case<N>/runs/<run_id>/` as Vast.ai / RunPod, and the DVC/S3 remote is shared. The `kaggle_kernel_meta` field in `run.json` distinguishes runs that went through Kaggle. `KAGGLE_USERNAME` / `KAGGLE_KEY` go in `backend/.env`; the key is issued at <https://www.kaggle.com/settings>.
 
 A Kaggle Kernel is for **training**, not the Kaggle competition submit kernel (submission is the responsibility of `dev/submit`). See [`docs/plans/kaggle-kernel-basis/`](../../docs/plans/kaggle-kernel-basis/) for details.
 
@@ -198,13 +198,13 @@ dev/kaggle exec <run_id> -- python -c "import torch; print(torch.cuda.is_availab
 dev/kaggle exec <run_id> --cwd /tmp/ptcg-repo/bot -- pytest tests/unit/
 
 # 4) transfer a local file to the kernel (equivalent to rsync push)
-dev/kaggle sync <run_id> --file bot/pipeline/imitation/case1/training/train.py
+dev/kaggle sync <run_id> --file backend/pipeline/imitation/case1/training/train.py
 
 # 5) explicit shutdown (Kaggle auto-stops on the next quota cycle; for immediate stop use the Web UI)
 dev/kaggle destroy <run_id> -y
 ```
 
-Constraints: Internet ON is required (for S3 access, so it cannot be reused for a submit kernel); AWS creds are also needed on the kernel side (bundle `bot/.env` into the dataset or register it as a Kaggle Secret); the kernel is force-stopped past Kaggle's 9h cap (it is recommended to bring the voluntary exit forward with `--max-idle-minutes`).
+Constraints: Internet ON is required (for S3 access, so it cannot be reused for a submit kernel); AWS creds are also needed on the kernel side (bundle `backend/.env` into the dataset or register it as a Kaggle Secret); the kernel is force-stopped past Kaggle's 9h cap (it is recommended to bring the voluntary exit forward with `--max-idle-minutes`).
 
 ## Kaggle Submission Policy
 

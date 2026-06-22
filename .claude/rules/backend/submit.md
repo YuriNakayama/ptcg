@@ -1,20 +1,20 @@
 ---
 paths:
-  - "bot/src/submit/**"
+  - "backend/src/submit/**"
   - "dev/submit"
 ---
 
 # Pipeline Submit Rules
 
-Conventions for keeping `bot/pipeline/<category>/case*/` directories runnable **on Kaggle after submission**. These rules are loaded when editing the submit implementation (`bot/src/submit/**`) or the `dev/submit` wrapper. For directory layout, training execution, and evaluation conventions that apply to all pipeline work, see [`pipeline.md`](pipeline.md).
+Conventions for keeping `backend/pipeline/<category>/case*/` directories runnable **on Kaggle after submission**. These rules are loaded when editing the submit implementation (`backend/src/submit/**`) or the `dev/submit` wrapper. For directory layout, training execution, and evaluation conventions that apply to all pipeline work, see [`pipeline.md`](pipeline.md).
 
-Path notation below uses `bot/` as the anchor (`pipeline/<category>/case<N>/...`). `uv run ...` / `dev/submit ...` are expected to execute with `bot/` as the working directory.
+Path notation below uses `backend/` as the anchor (`pipeline/<category>/case<N>/...`). `uv run ...` / `dev/submit ...` are expected to execute with `backend/` as the working directory.
 
 ## Premise: submit infrastructure constraints
 
-Constraints imposed by `bot/src/submit/validator.py` and `bot/src/submit/packager.py`:
+Constraints imposed by `backend/src/submit/validator.py` and `backend/src/submit/packager.py`:
 
-1. `pipeline/<category>/<case>/main.py` **must exist directly under the case directory** and expose `agent(obs)` at the top level (it is loaded directly via `importlib.util.spec_from_file_location`).
+1. `pipeline/<category>/<case>/main.py` **must exist directly under the case directory** and expose `agent(obs_dict) -> list[int]` at the top level (it is loaded directly via `importlib.util.spec_from_file_location`). The case directory also needs `deck.csv` (the 60-card deck) bundled alongside it.
 2. The packager bundles `*.py`, `*.json`, `*.yaml`, `*.pkl`, `*.pt`, etc. under `case_dir` into a tar.gz **preserving the relative path structure rooted at `case_dir`**.
 3. On the Kaggle runtime, `main.py` is executed directly after the tar.gz is extracted. **The parent package `pipeline.<category>.<case>` does not exist** in the extracted directory, so absolute imports such as `from pipeline.rulebase.case1.xxx import ...` raise `ImportError`.
 
@@ -46,17 +46,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 **Use `Path.cwd()` instead.** Kaggle is implemented under the assumption that the extracted tar.gz directory is cwd.
 
-Because of this behavior gap, **the local validator (`bot/src/submit/validator.py`) does not change cwd, so `main.py` written with the `Path.cwd()` pattern fails dry-run with `ModuleNotFoundError`**. To pass `--dry-run` locally, combine it with `--skip-validation`, or `cd bot/pipeline/<category>/case<N>` manually before exec.
+Because of this behavior gap, **the local validator (`backend/src/submit/validator.py`) does not change cwd, so `main.py` written with the `Path.cwd()` pattern fails dry-run with `ModuleNotFoundError`**. To pass `--dry-run` locally, combine it with `--skip-validation`, or `cd backend/pipeline/<category>/case<N>` manually before exec.
 
 ### 2) Use relative imports inside subpackages
 
 ```python
 # pipeline/<category>/caseN/baseline/agent.py
-from .strategy import plan_moves                # OK
-from pipeline.rulebase.caseN.baseline.core.types import Fleet, Planet  # NG (unresolvable on Kaggle)
+from .strategy import choose_option             # OK
+from pipeline.rulebase.caseN.baseline.core.types import GameState, Card  # NG (unresolvable on Kaggle)
 
-# pipeline/<category>/caseN/baseline/missions/snipe.py
-from ..core.config import SNIPE_COST_TURN_WEIGHT  # OK (two package levels up)
+# pipeline/<category>/caseN/baseline/policy/attach_energy.py
+from ..core.config import ATTACK_PRIORITY_WEIGHT  # OK (two package levels up)
 ```
 
 - Relative imports **do not depend on the parent package name**, so the same code resolves both locally (via `pipeline.rulebase.caseN.baseline`) and on Kaggle (via `baseline`).
@@ -71,13 +71,13 @@ from .agent import agent, build_world
 __all__ = ["agent", "build_world"]
 ```
 
-## Submission archive exclusions (`bot/pipeline/.submitignore`)
+## Submission archive exclusions (`backend/pipeline/.submitignore`)
 
-The packager reads `bot/pipeline/.submitignore` to decide which paths to exclude from the tar.gz. **It applies across all categories and cases** (a single file directly under the pipeline root).
+The packager reads `backend/pipeline/.submitignore` to decide which paths to exclude from the tar.gz. **It applies across all categories and cases** (a single file directly under the pipeline root).
 
-- Location: `bot/pipeline/.submitignore` (a single file directly under the pipeline root)
+- Location: `backend/pipeline/.submitignore` (a single file directly under the pipeline root)
 - Syntax: gitignore-compatible subset (matched via `fnmatch`)
-- Paths are evaluated **relative to `case_dir`** (e.g. `eda/` matches `bot/pipeline/rulebase/case1/eda/`)
+- Paths are evaluated **relative to `case_dir`** (e.g. `eda/` matches `backend/pipeline/rulebase/case1/eda/`)
 
 ## Submit verification steps
 

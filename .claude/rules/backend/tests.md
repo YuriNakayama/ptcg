@@ -1,9 +1,9 @@
 ---
 paths:
-  - "bot/tests/**"
+  - "backend/tests/**"
 ---
 
-# Bot Test Rules (`bot/tests/**`)
+# Backend Test Rules (`backend/tests/**`)
 
 Pytest conventions for the bot test suite. General Python rules (type hints, logging, naming) live in `.claude/rules/python.md`.
 
@@ -18,7 +18,7 @@ Pytest conventions for the bot test suite. General Python rules (type hints, log
 - Use Fixtures for common setup
 - Minimize use of mock and patch — keep close to actual behavior
 - Each test should be executable independently
-- Tests live under `bot/tests/`, mirroring the `bot/src/` layout
+- Tests live under `backend/tests/`, mirroring the `backend/src/` layout
 
 ## Test-Driven Development
 
@@ -39,10 +39,10 @@ uv run --directory bot pytest tests/<path> -x --no-header -q
 
 ## Test Classification Layout
 
-When reorganizing `bot/tests`, classify tests by execution scope first, then keep only `src` or `pipeline` directly under each class directory:
+When reorganizing `backend/tests`, classify tests by execution scope first, then keep only `src` or `pipeline` directly under each class directory:
 
 ```text
-bot/tests/
+backend/tests/
   unit/
     src/
     pipeline/
@@ -65,7 +65,7 @@ Additional placement rules:
 - Tests that use `src/evaluate` to evaluate a pipeline case belong under `e2e/pipeline/...` when they execute self-play or PTCG episodes.
 - Prefer `conftest.py` for shared fixtures and pytest-only setup. Use a `utils` package only for tiny importable helpers that cannot be represented as fixtures.
 - `utils` packages must not contain `test_*.py` files or `test_*` test functions. Test bodies must live outside `utils`.
-- Tests may depend on `tests/pipeline/utils`-style helpers only when the helper is tiny (for example short assertion helpers). If helper logic becomes worth testing, move it to `bot/src/evaluate` or another `bot/src` module.
-- Avoid importing test implementation from another test module. Shared production-like evaluation, aggregation, snapshot, or comparison logic belongs in `bot/src/evaluate`.
-- Pytest scope markers are assigned from the top-level directory by `bot/tests/conftest.py` only for `integration` and `e2e`; `unit` tests intentionally have no scope marker. Keep the directory classification as the source of truth and reserve per-test markers for orthogonal concerns such as `slow` or `timeout`.
+- Tests may depend on `tests/pipeline/utils`-style helpers only when the helper is tiny (for example short assertion helpers). If helper logic becomes worth testing, move it to `backend/src/evaluate` or another `backend/src` module.
+- Avoid importing test implementation from another test module. Shared production-like evaluation, aggregation, snapshot, or comparison logic belongs in `backend/src/evaluate`.
+- Pytest scope markers are assigned from the top-level directory by `backend/tests/conftest.py` only for `integration` and `e2e`; `unit` tests intentionally have no scope marker. Keep the directory classification as the source of truth and reserve per-test markers for orthogonal concerns such as `slow` or `timeout`.
 
