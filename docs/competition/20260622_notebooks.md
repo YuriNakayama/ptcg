@@ -1,27 +1,26 @@
-## PTCG AI Battle Challenge — 有力エージェント一覧
+# PTCG AI Battle Challenge — 有力エージェント一覧
 
-### スコア上位の注目エージェント
+| ノートブック名                                         | URL                                                                                    | 概要                                                            | 内容                                                                                                                                                                                             |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| MultiPly Agent (Best: 940 LB)                          | https://www.kaggle.com/code/aristophanivan/multiply-agent-best-940-lb                  | 現状の最高スコア帯エージェント。リーダーボードベスト940台       | 複数の手筋・行動候補を掛け合わせて評価する方式とみられるエージェント。単一デッキ最適化を超えて行動選択ロジックを練り込んでおり、公開ノートブックの中では頭一つ抜けたパフォーマンスを出している   |
+| 🤖 Rule-based, not psychic: Alakazam (Best: 5th)        | https://www.kaggle.com/code/ryotasueyoshi/rule-based-not-psychic-alakazam-best-5th     | フーディン（Alakazam）軸のルールベースエージェント。LB5位の実績 | 「超能力に頼らず」というタイトル通り、明示的なルール（条件分岐）で意思決定を組むアプローチ。フーディンのコントロール性能を活かした構成で、ルールベースながら上位入賞している実用度の高い参考実装 |
+| 🐉 Phantom Dive or Go Home: Dragapult ex Deck           | https://www.kaggle.com/code/skarin/phantom-dive-or-go-home-a-dragapult-ex-deck         | ドラパルトex軸の攻撃的エージェント。直近更新でスコアも高水準    | ドラパルトexの技「ファントムダイブ」を主軸に据えた、攻めに振り切ったデッキ戦略。ベンチへのダメージ分散を活かす立ち回りをエージェント化しており、更新頻度が高くアクティブに改良が進んでいる       |
+| ルールベースエージェント メガルカリオexデッキ (日本語) | https://www.kaggle.com/code/itsuki9180/japanese-language-ex                            | 公式サンプル（メガルカリオex）を改良した日本語版エージェント    | Kiyota氏の公式サンプルをベースに編集を加えた派生版。メガルカリオexのアタッカー運用を軸に、サンプルのスコア（600前後）から大きく底上げしている。日本語で解説されており改造の入口として有用        |
+| [Beginner Guide] From Deck List to First Valid Sub     | https://www.kaggle.com/code/ryona0123/beginner-guide-from-deck-list-to-first-valid-sub | 初心者向けの「最初の有効提出」までを通すガイド兼エージェント    | デッキリストの定義から提出ファイル生成までの一連の流れを丁寧に解説。動く提出物がそのまま得られるため、参加初期のテンプレートとして使いやすい入門用エージェント                                   |
+| A Sample Rule-Based Agent Mega Lucario ex Deck         | https://www.kaggle.com/code/kiyotah/a-sample-rule-based-agent-mega-lucario-ex-deck     | 公式サンプル。最も投票が多くピン留めされた標準の出発点          | 主催（Kiyota氏）が提供するメガルカリオexのルールベース実装。基準スコア600前後で、多くの上位ノートブックがこれを土台に派生している。エージェント構造を学ぶ際の事実上の標準サンプル                |
+| A Sample Rule-Based Agent Dragapult ex Deck            | https://www.kaggle.com/code/kiyotah/a-sample-rule-based-agent-dragapult-ex-deck        | 公式サンプル（ドラパルトex版）。ピン留め                        | ドラパルトexデッキのルールベース版公式サンプル。基準スコア600前後で、攻撃的デッキを試したい場合のベースとして利用される                                                                          |
+| Iwapalace Resource Balance 1000 Fixed Agent            | https://www.kaggle.com/code/map1e114514/iwapalace-resource-balance-1000-fixed-agent    | リソース管理に重点を置いた1000点クラス狙いの固定エージェント    | エネルギーや手札などのリソースのバランス管理に焦点を当てた調整版。安定したリソース回しで一定スコアを確保することを意図した固定ロジックのエージェント                                             |
+| PTCG 915+ Lucario v3 Anti-Crustle Search               | https://www.kaggle.com/code/kokinnwakashuu/ptcg-915-lucario-v3-anti-crustle-search     | ルカリオ軸の改良第3版。特定対面（イシヘンジン）対策を強化       | 915点超を狙うルカリオ系エージェントのv3。イワパレス／イシヘンジン（Crustle）対面への耐性を探索的に組み込んだ、メタ対策寄りのチューニングが特徴                                                   |
+| A Sample Rule-Based Agent Mega Abomasnow ex Deck       | https://www.kaggle.com/code/kiyotah/a-sample-rule-based-agent-mega-abomasnow-ex-deck   | 公式サンプル（メガユキノオーex版）。ピン留め                    | メガユキノオーexのルールベース版公式サンプル。基準スコア約510で、他サンプルと並ぶ派生元の一つ                                                                                                    |
+| Poke mon Go Stratergy challenge (DGSW.)                | https://www.kaggle.com/code/hrdv10/poke-mon-go-stratergy-challenge-dgsw                | 戦略チャレンジ系の試作エージェント                              | スコア約524の試作的エージェント。投票は少ないが提出が通る動作ベースとして参照可能                                                                                                                |
 
-| ノートブック名 | スコア | 投票 | 備考 |
-|---|---|---|---|
-| MultiPly Agent (Best: 940 LB) | **945.4** | 7 | 現状もっとも高スコア。LBベストは940台 |
-| 🤖 Rule-based, not psychic: Alakazam (Best: 5th) | **799.6** | 49 | ルールベース、フーディン軸。LB5位実績 |
-| 🐉 Phantom Dive or Go Home: Dragapult ex Deck | **761.2** | 8 | ドラパルトex軸、直近更新（10時間前） |
-| ルールベースエージェントのメガルカリオexデッキ (日本語) | **730.9** | 38 | メガルカリオex、サンプルの改良版 |
-| [Beginner Guide] From Deck List to First Valid Sub | **671.2** | 22 | 初心者向け入門ガイド兼エージェント |
-| A Sample Rule-Based Agent Mega Lucario ex Deck | **600** | 438 | 公式サンプル（最多投票・ピン留め） |
-| A Sample Rule-Based Agent Dragapult ex Deck | **600** | 207 | 公式サンプル（ピン留め） |
-| Poke mon Go Stratergy challenge (DGSW.) | 524.1 | 0 | — |
-| A Sample Rule-Based Agent Mega Abomasnow ex Deck | 509.6 | 55 | 公式サンプル（ピン留め） |
+## 参考: エージェントの土台になる主要ノートブック（スコア表記なし）
 
-### 注目度が高い基盤・参考ノートブック（スコア表記なし）
-- **Reinforcement Learning and MCTS sample code**（投票423、ピン留め）— 強化学習＋MCTSの公式サンプルコード。多くのRL系エージェントの土台。
-- **A Sample Rule-Based Agent Mega Lucario ex Deck**（投票438）— もっとも投票が多く、ルールベースの標準的な出発点。
-- **PTCG Tiny RL to Submission Baseline Guide**（投票34）— RLベースラインから提出までの導線ガイド。
-
-### 傾向のまとめ
-現時点で **スコア最高は MultiPly Agent（945.4）** で頭一つ抜けています。次点グループはルールベースの **Alakazam（799.6）** や **Dragapult ex（761.2）**、**Mega Lucario ex（730.9）** で、いずれも特定デッキに最適化したルールベース型が中心です。アプローチとしては、公式サンプルのルールベース（Mega Lucario / Dragapult / Mega Abomasnow、いずれも基準スコア600前後）を改良する流れと、**RL＋MCTSのサンプルコード**を土台に学習型を組む流れの2系統が主流になっています。
+| ノートブック名                              | URL                                                                              | 概要                                             | 内容                                                                                                                                 |
+| ------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Reinforcement Learning and MCTS sample code | https://www.kaggle.com/code/kiyotah/reinforcement-learning-and-mcts-sample-code  | 公式の強化学習＋MCTSサンプル。最注目（ピン留め） | 強化学習とモンテカルロ木探索（MCTS）を組み合わせた学習型エージェントの公式雛形。学習ベースで挑むチームの大半が出発点にする基盤コード |
+| PTCG Tiny RL to Submission Baseline Guide   | https://www.kaggle.com/code/makimakiai/ptcg-tiny-rl-to-submission-baseline-guide | 小規模RLから提出までのベースライン導線ガイド     | 軽量な強化学習モデルを構築し、提出形式に落とし込むまでを解説。RLサンプルと実提出の橋渡しになる実践ガイド                             |
 
 ---
 
-補足: 一部のノートブック（Lucario v3 Anti-Crustleやリソースバランス系など）はリストにスコアが表示されていなかったため上表には含めていません。各ノートブックの中身（具体的な戦略ロジックやデッキ構成）まで詳しく見たい場合は、対象を指定いただければ個別に開いて整理します。どれを深掘りしましょうか？
+補足として、上表は現在のCodeページ（Hotness表示）で確認できた範囲です。表に入れた各エージェントの「内容」欄は、タイトル・公開メタ情報・コンペ文脈から推定した説明を含みます。中身のコードロジックまで正確に記述したい場合は、対象ノートブックを実際に開いて読み込めますので、深掘りしたいものを指定してください。
