@@ -671,8 +671,8 @@ CASE_DEFAULTS: dict[str, dict[str, str]] = {
     # bench_jax_env_gpu: GPU benchmark for the JAX env. Not a training case.
     # Installs jax[cuda12] inside the pod, runs vendor vs jax(cpu/gpu) timings,
     # writes bench_results.json. Uses family=reinforce so the onstart pipeline
-    # builds the Rust simulator and pulls BC weights (~5 min overhead, harmless
-    # — we just need the JAX env imports to resolve, plus a default-shape run dir).
+    # pulls BC weights (~5 min overhead, harmless — we just need the JAX env
+    # imports to resolve, plus a default-shape run dir).
     "bench_jax_env_gpu": {
         "family": "reinforce",
         "stage": "bench_jax_env_gpu",

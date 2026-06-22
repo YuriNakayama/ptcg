@@ -3,14 +3,14 @@
 The official Kaggle player labels seats as "Player 1 / Player 2 / ..." with no
 hint of which agent is which. This module prepends a fixed-position banner to
 the HTML that maps each seat to its agent name, version, score and marks the
-winner. The banner uses the same player colors as the Orbit Wars renderer
+winner. The banner uses the same player colors as the PTCG renderer
 (P1 = magenta, P2 = teal, P3 = orange, P4 = blue) so users can match it to
 fleet/planet colors at a glance.
 """
 
 from __future__ import annotations
 
-# Match the palette used by the kaggle_environments orbit_wars renderer.
+# Match the palette used by the kaggle_environments ptcg renderer.
 PLAYER_COLORS: tuple[str, ...] = (
     "#d946ef",  # P1 magenta
     "#14b8a6",  # P2 teal

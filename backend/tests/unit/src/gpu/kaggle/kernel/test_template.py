@@ -16,11 +16,11 @@ def _ctx(**overrides: object) -> RenderContext:
         "case": "case1",
         "train_module": "pipeline.imitation.case1.training.train",
         "config_arg": "",
-        "dataset_slug": "yuri/orbit-wars-bot",
+        "dataset_slug": "yuri/ptcg-bot",
         "accelerator": "gpu-t4x2",
         "kaggle_kernel_meta_initial": {
-            "kernel_slug": "yuri/orbit-wars-case1-run0",
-            "dataset_slug": "yuri/orbit-wars-bot",
+            "kernel_slug": "yuri/ptcg-case1-run0",
+            "dataset_slug": "yuri/ptcg-bot",
             "accelerator": "gpu-t4x2",
         },
         "seed": 0,
@@ -46,10 +46,10 @@ def test_render_has_five_cells() -> None:
 def test_cell_env_has_run_id_and_meta() -> None:
     nb = render_notebook(_ctx())
     cell_a = "".join(nb["cells"][0]["source"])
-    assert "ORBIT_WARS_RUN_ID" in cell_a
+    assert "PTCG_RUN_ID" in cell_a
     assert "20260520-103000__feature-x__abc1234__seed0" in cell_a
-    assert "ORBIT_WARS_KAGGLE_KERNEL_META" in cell_a
-    assert "ORBIT_WARS_KAGGLE_KERNEL_SLUG" in cell_a
+    assert "PTCG_KAGGLE_KERNEL_META" in cell_a
+    assert "PTCG_KAGGLE_KERNEL_SLUG" in cell_a
 
 
 def test_cell_env_does_not_leak_secrets() -> None:
@@ -67,8 +67,8 @@ def test_cell_install_uses_dataset_mount() -> None:
     cell_b = "".join(nb["cells"][1]["source"])
     cell_c = "".join(nb["cells"][2]["source"])
     # Cell B mirrors the dataset mount into REPO_ROOT
-    assert "/kaggle/input/orbit-wars-bot" in cell_b
-    assert "/tmp/orbit-wars-repo" in cell_b
+    assert "/kaggle/input/ptcg-bot" in cell_b
+    assert "/tmp/ptcg-repo" in cell_b
     # Cell C makes bot importable via sys.path injection
     assert "sys.path" in cell_c
     assert "bot/src" in cell_c
@@ -116,12 +116,12 @@ def test_invalid_config_arg_rejected() -> None:
 
 
 def test_meta_initial_embedded_in_cell_a() -> None:
-    """ORBIT_WARS_KAGGLE_KERNEL_META に渡される dict の中身が cell A に埋まる。"""
+    """PTCG_KAGGLE_KERNEL_META に渡される dict の中身が cell A に埋まる。"""
     nb = render_notebook(
         _ctx(
             kaggle_kernel_meta_initial={
                 "kernel_slug": "yuri/x-run0",
-                "dataset_slug": "yuri/orbit-wars-bot",
+                "dataset_slug": "yuri/ptcg-bot",
                 "accelerator": "gpu-t4x2",
                 "internet_enabled": True,
             }

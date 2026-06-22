@@ -1,6 +1,6 @@
-# Kaggle Orbit Wars: Bot Agents
+# Kaggle PTCG: Bot Agents
 
-Kaggle [Orbit Wars](https://www.kaggle.com/competitions/orbit-wars) competition project. Develops AI agents on the `kaggle-environments` Orbit Wars environment supporting both 1v1 and 4-player FFA. See [`docs/competition/abstract.md`](../docs/competition/abstract.md) for the full competition spec.
+Kaggle [PTCG](https://www.kaggle.com/competitions/ptcg) competition project. Develops AI agents on the `kaggle-environments` PTCG environment supporting both 1v1 and 4-player FFA. See [`docs/competition/abstract.md`](../docs/competition/abstract.md) for the full competition spec.
 
 ## Agent Pipeline
 
@@ -24,7 +24,6 @@ bot/                    Python implementation (pyproject.toml / uv.lock live her
   src/                  Shared dev libs (submit, dataset, evaluate, utils, gpu/{vast,runpod,kaggle})
   pipeline/             Agent families only: rulebase / imitation / reinforce (reinforce/_bench は dev-only ベンチ)
   tests/                Pytest unit tests
-simulator/              Orbit Wars simulator backends + adapter
 infra/                  Terraform-based infrastructure (AWS, etc.)
 data/                   4 layers (lake / processed / mart / output) (gitignored, symlinked to the main repo, DVC-managed)
   lake/                 Raw data (selfplay matches, kaggle_episodes, etc.)
@@ -44,7 +43,7 @@ docs/
 
 | Term | Description |
 |------|-------------|
-| Orbit Wars | Kaggle-hosted simulation match competition. A modern take on Planet Wars |
+| PTCG | Kaggle-hosted simulation match competition. A modern take on Planet Wars |
 | Planet | `[id, owner, x, y, radius, ships, production]`. Static or orbiting |
 | Fleet | `[id, owner, x, y, angle, from_planet_id, ships]`. Speed depends on ship count |
 | Comet | A group of 4 moving planets that appear at turns 50/150/250/350/450 |

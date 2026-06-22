@@ -1,6 +1,6 @@
 """AWS credentials と VAST_API_KEY のローカル読み込みヘルパ。
 
-AWS は `~/.aws/credentials` の `orbit-wars` profile を `aws configure get` 経由で読み、
+AWS は `~/.aws/credentials` の `ptcg` profile を `aws configure get` 経由で読み、
 Vast の API key は `bot/.env` か環境変数から読む。
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-DEFAULT_AWS_PROFILE = "orbit-wars"
+DEFAULT_AWS_PROFILE = "ptcg"
 DEFAULT_AWS_REGION = "ap-northeast-1"
 
 

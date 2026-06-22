@@ -36,13 +36,13 @@ def test_load_aws_creds_reads_profile(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr("gpu.vast.auth.shutil.which", lambda _x: "/usr/bin/aws")
     monkeypatch.setattr(subprocess, "run", fake_run)
-    creds = load_aws_creds(profile="orbit-wars")
+    creds = load_aws_creds(profile="ptcg")
     assert creds == AwsCreds(
         access_key_id="AKIAFAKE",
         secret_access_key="secret",
         region="ap-northeast-1",
     )
-    assert any("--profile" in c and "orbit-wars" in c for c in calls)
+    assert any("--profile" in c and "ptcg" in c for c in calls)
 
 
 def test_load_aws_creds_aws_cli_missing(monkeypatch: pytest.MonkeyPatch) -> None:

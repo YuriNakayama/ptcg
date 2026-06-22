@@ -1,0 +1,4 @@
+# DVC pipeline definitions.
+# All stages read parameters from repo-root params.yaml via each CLI's internal loader.
+# Commands use `uv run --directory bot` so the `pipeline.*` package is importable,
+# while deps/outs are expressed as paths relative to the repo root.

@@ -5,8 +5,7 @@
       bot/tests/, node_modules/
 
 包含:
-    - bot/src/, bot/pipeline/, bot/pyproject.toml, bot/uv.lock,
-      simulator/python/, simulator/rust/src/, params.yaml
+    - bot/src/, bot/pipeline/, bot/pyproject.toml, bot/uv.lock, params.yaml
     - include_wheels で渡された .whl は <dest>/wheels/ に配置
     - include_mart_files で渡された data/mart/... ファイルは元の相対 path で配置
     - Kaggle 側 ``find_repo_root()`` 解決のため空の <dest>/.git/HEAD を作成
@@ -45,12 +44,6 @@ INCLUDE_RELATIVE_PATHS: tuple[str, ...] = (
     "bot/pyproject.toml",
     "bot/uv.lock",
     "bot/.python-version",
-    "simulator/python",
-    "simulator/jax",
-    "simulator/adapter",
-    "simulator/rust/src",
-    "simulator/rust/Cargo.toml",
-    "simulator/rust/pyproject.toml",
     "params.yaml",
 )
 

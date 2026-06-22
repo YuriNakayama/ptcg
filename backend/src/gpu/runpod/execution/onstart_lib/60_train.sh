@@ -25,10 +25,10 @@ echo "[onstart] train data listing before launch:"
 find data/mart/imitation -maxdepth 2 \( -name '*.parquet' -o -name '*.parquet.dvc' \) \
   -printf '%p %s bytes\n' 2>&1 | sort | head -40
 # snapshot は引用符を含む JSON なので、RunPod env では base64 で渡されている。
-# 学習プロセス起動時に decode して ORBIT_WARS_RUNPOD_OFFER_SNAPSHOT に再注入する。
+# 学習プロセス起動時に decode して PTCG_RUNPOD_OFFER_SNAPSHOT に再注入する。
 SNAPSHOT_JSON=""
-if [ -n "${ORBIT_WARS_RUNPOD_OFFER_SNAPSHOT_B64:-}" ]; then
-  SNAPSHOT_JSON="$(echo "${ORBIT_WARS_RUNPOD_OFFER_SNAPSHOT_B64}" | base64 -d)"
+if [ -n "${PTCG_RUNPOD_OFFER_SNAPSHOT_B64:-}" ]; then
+  SNAPSHOT_JSON="$(echo "${PTCG_RUNPOD_OFFER_SNAPSHOT_B64}" | base64 -d)"
 fi
 # train.log と gpu.log を run_dir 配下に分離して書き出す。これにより
 # `dev/runpod tail <run_id> --source train` / `--source gpu` で SSH 経由
@@ -72,15 +72,15 @@ echo "[onstart] system sampler pid=${SYSMON_PID} -> ${SYSMON_LOG}"
   # latest best (observed 011220: epoch 2 progress lost when pod vanished).
   # The prefix is a directory-style S3 URI (no trailing filename); train.py
   # writes both `best_e{N}_vftf{val:.4f}.pt` (history) and `best.pt` (latest).
-  BEST_S3_PREFIX="s3://orbit-wars-dvc-286854171013/remote/runpod_artifacts/<RUN_ID>"
-  ORBIT_WARS_RUN_DIR="${RUN_DIR_ABS}" \
-    ORBIT_WARS_RUN_ID="<RUN_ID>" \
-    ORBIT_WARS_GIT_SHA="<COMMIT_SHA>" \
-    ORBIT_WARS_GIT_BRANCH="<BRANCH>" \
-    ORBIT_WARS_RUNPOD_POD_ID="${INSTANCE_ID}" \
-    ORBIT_WARS_RUNPOD_OFFER_SNAPSHOT="${SNAPSHOT_JSON}" \
-    ORBIT_WARS_BEST_S3_PREFIX="${BEST_S3_PREFIX}" \
-    ORBIT_WARS_COMMAND="cd bot && ${PY_BIN} -m <TRAIN_MODULE> <CONFIG_ARG>" \
+  BEST_S3_PREFIX="s3://ptcg-dvc-286854171013/remote/runpod_artifacts/<RUN_ID>"
+  PTCG_RUN_DIR="${RUN_DIR_ABS}" \
+    PTCG_RUN_ID="<RUN_ID>" \
+    PTCG_GIT_SHA="<COMMIT_SHA>" \
+    PTCG_GIT_BRANCH="<BRANCH>" \
+    PTCG_RUNPOD_POD_ID="${INSTANCE_ID}" \
+    PTCG_RUNPOD_OFFER_SNAPSHOT="${SNAPSHOT_JSON}" \
+    PTCG_BEST_S3_PREFIX="${BEST_S3_PREFIX}" \
+    PTCG_COMMAND="cd bot && ${PY_BIN} -m <TRAIN_MODULE> <CONFIG_ARG>" \
     bash -c "cd bot && '${PY_BIN}' -m <TRAIN_MODULE> <CONFIG_ARG>" \
     2>&1 | tee "${TRAIN_LOG}"
 ) &
@@ -157,7 +157,7 @@ mark "70_train_done"
 # onstart log 全体を run_dir に取り込んで DVC 永久化対象にする。dvc add 直前なので
 # tee 中の最新行も含めて snapshot される。失敗 path では cleanup_destroy が S3 に
 # 直接アップロードするので、ここでは成功 path のみカバーで十分。RUN_DIR_ABS は
-# /workspace/orbit-wars/data/output/... の絶対 path (train.py 出力位置と整合)。
+# /workspace/ptcg/data/output/... の絶対 path (train.py 出力位置と整合)。
 if [ -f /var/log/onstart.log ]; then
   cp /var/log/onstart.log "${RUN_DIR_ABS}/onstart.log"
   echo "[onstart] copied onstart.log -> ${RUN_DIR_ABS}/onstart.log"

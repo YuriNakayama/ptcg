@@ -14,7 +14,7 @@ from gpu.kaggle.dataset.builder import (
 
 
 def _fake_repo(root: Path) -> None:
-    """簡易な orbit-wars repo を作る。"""
+    """簡易な ptcg repo を作る。"""
     # included
     (root / "bot" / "src").mkdir(parents=True)
     (root / "bot" / "src" / "module_a.py").write_text("x = 1\n", encoding="utf-8")
@@ -25,17 +25,6 @@ def _fake_repo(root: Path) -> None:
     )
     (root / "bot" / "uv.lock").write_text("# lock\n", encoding="utf-8")
     (root / "params.yaml").write_text("seed: 0\n", encoding="utf-8")
-    (root / "simulator" / "python").mkdir(parents=True)
-    (root / "simulator" / "python" / "engine.py").write_text(
-        "z = 3\n", encoding="utf-8"
-    )
-    (root / "simulator" / "rust" / "src").mkdir(parents=True)
-    (root / "simulator" / "rust" / "src" / "lib.rs").write_text(
-        "// rust\n", encoding="utf-8"
-    )
-    (root / "simulator" / "rust" / "Cargo.toml").write_text(
-        "# cargo\n", encoding="utf-8"
-    )
     # excluded
     (root / "data" / "lake").mkdir(parents=True)
     (root / "data" / "lake" / "huge.parquet").write_text("BIG", encoding="utf-8")
@@ -58,8 +47,7 @@ def test_build_snapshot_includes_expected_paths(tmp_path: Path) -> None:
     assert (dest / "bot" / "pipeline" / "case1.py").is_file()
     assert (dest / "bot" / "pyproject.toml").is_file()
     assert (dest / "bot" / "uv.lock").is_file()
-    assert (dest / "simulator" / "python" / "engine.py").is_file()
-    assert (dest / "simulator" / "rust" / "src" / "lib.rs").is_file()
+    assert (dest / "params.yaml").is_file()
 
 
 def test_build_snapshot_excludes_data_docs(tmp_path: Path) -> None:
@@ -206,7 +194,7 @@ def test_build_snapshot_includes_wheels(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     dest = tmp_path / "snapshot"
     _fake_repo(repo)
-    wheel = tmp_path / "orbit_wars_rust-0.1.0-cp313-cp313-manylinux_2_17_x86_64.whl"
+    wheel = tmp_path / "example_pkg-0.1.0-cp313-cp313-manylinux_2_17_x86_64.whl"
     wheel.write_bytes(b"PK\x03\x04fake-wheel-bytes")
     build_snapshot(repo, dest, include_wheels=[wheel])
     assert (dest / "wheels" / wheel.name).is_file()

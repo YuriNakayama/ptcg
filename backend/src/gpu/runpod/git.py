@@ -9,10 +9,11 @@ import typer
 
 
 def repo_root() -> Path:
-    """Return the repository root containing ``bot/`` and ``.git``."""
+    """Return the repository root containing the backend dir and ``.git``."""
     here = Path(__file__).resolve()
     for parent in here.parents:
-        if (parent / "bot").is_dir() and (parent / ".git").exists():
+        has_pkg = (parent / "backend").is_dir() or (parent / "bot").is_dir()
+        if has_pkg and (parent / ".git").exists():
             return parent
     raise RuntimeError(f"repo root not found from {here}")
 

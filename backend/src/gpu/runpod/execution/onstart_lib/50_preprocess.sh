@@ -19,7 +19,7 @@ if [[ "<PREPROCESS_CMD>" == *"parquet_to_npy"* ]]; then
   TRAIN_PQ_ABS="$(pwd)/data/mart/imitation/${CASE_DIR_50}/train.parquet"
   VAL_PQ_ABS="$(pwd)/data/mart/imitation/${CASE_DIR_50}/val.parquet"
   # Cleanup stale .npy directories from prior runs. The network volume
-  # has a 300GB quota that is shared across runs (orbit_wars), so the
+  # has a 300GB quota that is shared across runs (ptcg), so the
   # previous run's train_npy (~174GB) lingers and triggers "Disk quota
   # exceeded" on the next conversion (observed retry #16 commit 7324d4f).
   echo "[onstart] /persist before cleanup:"
@@ -216,8 +216,8 @@ elif [ -n "<PREPROCESS_CMD>" ]; then
     # が 47 まで膨らみ、worker 間競合で rate が 3.31 ep/s → 1.04 ep/s に低下
     # (~3x slowdown)。case10 base mart preprocess (~16k 1v1 episodes) で
     # 確認。11 workers に固定して前回計測の安定 rate に揃える。
-    export ORBIT_WARS_PREPROCESS_WORKERS=11
-    echo "[onstart] preprocess workers cap: ORBIT_WARS_PREPROCESS_WORKERS=11"
+    export PTCG_PREPROCESS_WORKERS=11
+    echo "[onstart] preprocess workers cap: PTCG_PREPROCESS_WORKERS=11"
     if ! ( cd bot && "${PY_BIN}" -m <PREPROCESS_CMD> ); then
       echo "[onstart] step=preprocess FAILED (exit code != 0)" >&2
       mark "55_preprocess_failed"
@@ -303,7 +303,7 @@ if [ "${PREPROCESS_RAN}" -eq 1 ]; then
 
     # dvc.lock を git に commit & push (dvc push 成功時のみ)。これが pipeline
     # 管理下 outs の hash を保持する正本。`*.parquet.dvc` stub は使わない。
-    git config user.email "runpod-bot@orbit-wars.local"
+    git config user.email "runpod-bot@ptcg.local"
     git config user.name "runpod-bot"
     if [ -n "${GIT_PAT:-}" ]; then
       PUSH_URL="https://x-access-token:${GIT_PAT}@$(echo "<REPO_URL>" | sed 's|https://||')"

@@ -18,7 +18,7 @@ from .metrics import (
     ships_metrics,
     target_metrics,
 )
-from .snapshot_update import capture_observation, write_snapshot
+from .snapshot_update import write_snapshot
 from .vs_baseline import summarize_records, wilson_ci
 
 __all__ = [
@@ -26,7 +26,6 @@ __all__ = [
     "ShipsArrays",
     "TargetArrays",
     "best_f1_threshold",
-    "capture_observation",
     "expected_calibration_error",
     "expected_calibration_error_multiclass",
     "from_metrics",

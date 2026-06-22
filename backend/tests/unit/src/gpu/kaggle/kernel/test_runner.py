@@ -30,11 +30,11 @@ def _kernel_dir_with_metadata(tmp_path: Path, slug: str) -> Path:
 def test_push_kernel_uses_metadata_when_response_empty(tmp_path: Path) -> None:
     api = MagicMock()
     api.kernels_push_cli.return_value = {}
-    kernel_dir = _kernel_dir_with_metadata(tmp_path, "yuri/orbit-wars-run0")
+    kernel_dir = _kernel_dir_with_metadata(tmp_path, "yuri/ptcg-run0")
     result = push_kernel(api, kernel_dir)
     api.kernels_push_cli.assert_called_once_with(str(kernel_dir), None, None)
     assert isinstance(result, KernelPushResult)
-    assert result.slug == "yuri/orbit-wars-run0"
+    assert result.slug == "yuri/ptcg-run0"
     assert result.version is None
 
 
@@ -45,7 +45,7 @@ def test_push_kernel_extracts_ref_from_response(tmp_path: Path) -> None:
         "versionNumber": 7,
         "url": "https://www.kaggle.com/code/yuri/from-response",
     }
-    kernel_dir = _kernel_dir_with_metadata(tmp_path, "yuri/orbit-wars-run0")
+    kernel_dir = _kernel_dir_with_metadata(tmp_path, "yuri/ptcg-run0")
     result = push_kernel(api, kernel_dir)
     assert result.slug == "yuri/from-response"
     assert result.version == 7

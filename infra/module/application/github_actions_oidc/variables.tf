@@ -1,12 +1,12 @@
 variable "prefix" {
-  description = "Resource name prefix applied to the IAM role (e.g. orbit-wars-dev)."
+  description = "Resource name prefix applied to the IAM role (e.g. ptcg-dev)."
   type        = string
 }
 
 variable "github_repo" {
   description = "GitHub repository allowed to assume this role, in `owner/repo` form."
   type        = string
-  default     = "YuriNakayama/orbit-wars"
+  default     = "YuriNakayama/ptcg"
 }
 
 variable "ecr_repository_arns" {

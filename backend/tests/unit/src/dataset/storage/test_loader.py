@@ -59,7 +59,7 @@ def test_list_matches_filters_by_mode(tmp_path: Path) -> None:
 
 
 def test_load_replay_payload_decodes_gzip(tmp_path: Path) -> None:
-    payload = {"steps": [[{"status": "DONE"}]], "name": "orbit_wars"}
+    payload = {"steps": [[{"status": "DONE"}]], "name": "ptcg"}
     raw = gzip.compress(json.dumps(payload).encode("utf-8"))
     recorder.write_replay("mXYZ", raw, tmp_path)
 
@@ -85,8 +85,8 @@ def test_recorder_works_with_alternate_data_root(tmp_path: Path) -> None:
     assert set(df["match_id"].to_list()) == {"kaggle_ep_1", "kaggle_ep_2"}
 
 
-def test_load_kaggle_replay_roundtrip(tmp_path: Path) -> None:
-    payload = {"name": "orbit_wars", "configuration": {}, "steps": []}
+def test_load_replay_payload_kaggle_roundtrip(tmp_path: Path) -> None:
+    payload = {"name": "ptcg", "configuration": {}, "steps": []}
     raw = gzip.compress(json.dumps(payload).encode("utf-8"))
     kaggle_root = tmp_path / "kaggle_episodes"
     recorder.write_replay("kaggle_ep_42", raw, kaggle_root)

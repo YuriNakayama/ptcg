@@ -1,7 +1,7 @@
 """Typer CLI: `python -m dataset <command>`.
 
 Top-level commands (selfplay):
-  run / list / replay-inspect
+  list / replay-inspect
 
 Kaggle sub-app (`python -m dataset kaggle ...`):
   scrape / list / inspect
@@ -19,14 +19,11 @@ from pathlib import Path
 
 import typer
 from rich.console import Console
-from rich.progress import Progress
 from rich.table import Table
 
 from dataset.kaggle import scraper
 from dataset.kaggle.rate_limit import TokenBucket
 from dataset.kaggle.types import ScrapeSpec
-from dataset.selfplay import report
-from dataset.selfplay.runner import RunSpec, run_episodes
 from dataset.storage import loader
 from utils.repo_root import absolute_under_repo
 
@@ -52,7 +49,7 @@ def _configure_logging() -> None:
     root.setLevel(logging.INFO)
 
 
-app = typer.Typer(add_completion=False, help="Orbit Wars dataset CLI.")
+app = typer.Typer(add_completion=False, help="PTCG dataset CLI.")
 kaggle_app = typer.Typer(add_completion=False, help="Kaggle episode scraper.")
 app.add_typer(kaggle_app, name="kaggle")
 
@@ -67,13 +64,6 @@ DEFAULT_KAGGLE_ROOT = absolute_under_repo(
 )
 
 
-def _parse_agents(value: str) -> tuple[str, ...]:
-    parts = tuple(a.strip() for a in value.split(",") if a.strip())
-    if not parts:
-        raise typer.BadParameter("--agents must list at least one agent")
-    return parts
-
-
 def _parse_modes(value: str) -> tuple[str, ...]:
     parts = tuple(m.strip() for m in value.split(",") if m.strip())
     if not parts:
@@ -82,43 +72,6 @@ def _parse_modes(value: str) -> tuple[str, ...]:
         if mode not in {"1v1", "ffa4"}:
             raise typer.BadParameter(f"unsupported mode: {mode}")
     return parts
-
-
-@app.command()
-def run(
-    agents: str = typer.Option(..., "--agents", help="Comma-separated agent names."),
-    mode: str = typer.Option("1v1", "--mode", help="'1v1' or 'ffa4'."),
-    episodes: int = typer.Option(1, "--episodes", "-n", help="Episodes to run."),
-    seed: int = typer.Option(0, "--seed", help="Base seed; i-th episode uses seed+i."),
-    parallel: int = typer.Option(1, "--parallel", "-p", help="Worker processes."),
-    save_replay: bool = typer.Option(
-        True, "--save-replay/--no-save-replay", help="Persist env replays as json.gz."
-    ),
-    data_root: Path = typer.Option(
-        DEFAULT_DATA_ROOT, "--data-root", help="Root directory for matches/ output."
-    ),
-    dvc_add: bool = typer.Option(
-        False,
-        "--dvc-add/--no-dvc-add",
-        help="Run `dvc add <data_root>/matches` after persisting.",
-    ),
-) -> None:
-    """Run N episodes and persist records + replays."""
-    agent_names = _parse_agents(agents)
-    spec = RunSpec(
-        agents=agent_names,
-        mode=mode,
-        episodes=episodes,
-        seed=seed,
-        parallel=parallel,
-        save_replay=save_replay,
-        data_root=data_root,
-    )
-    with Progress(console=console) as progress:
-        records = run_episodes(spec, progress=progress)
-    report.summarize(records, console=console, title=f"Summary — {mode}")
-    if dvc_add:
-        _dvc_add_matches(data_root)
 
 
 def _find_dvc_root(start: Path) -> Path | None:

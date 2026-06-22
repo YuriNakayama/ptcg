@@ -1,7 +1,7 @@
 ---
 name: experiment-analysis
 description: >
-  Replay-driven post-mortem skill for finished Orbit Wars experiments. Selects
+  Replay-driven post-mortem skill for finished PTCG experiments. Selects
   the analysis target by priority (most recent iter only / last N iters /
   inconclusive only / specific iter), honors the case's `hypotheses.md` skip
   list (e.g. `replay 分析を行わない`, `300 対戦 skip`), and typically converts
@@ -24,7 +24,7 @@ description: >
   `experiment-execution`), read-only code review, or plain bug fixes.
 ---
 
-# Experiment Analysis Skill (Orbit Wars)
+# Experiment Analysis Skill (PTCG)
 
 Replay-driven post-mortem. Honors the `hypotheses.md` skip list, selects the analysis target by priority, converts replays to Markdown via a Python script, has Claude analyze, summarizes + suggests NEXT ACTION, and finally writes back the **verdict** for the analyzed iter to `hypotheses.md`. Raw replay JSON never enters Claude's context (the script does the Markdown conversion).
 
@@ -80,7 +80,7 @@ Selection implementation:
 - "Long" = latest match where `total_turns >= quantile(0.75)`.
 - "Fastest loss" = latest match where `total_turns <= quantile(0.25) AND self_reward == -1`.
 - If `index.parquet` is missing or has no `total_turns` column, run `pick_match_pair.py` (see scripts section) to compute it from raw replays.
-- Worktree `data/` is a symlink; the actual replays live under `/Users/user/project/orbit-wars/data/...`. **Pass absolute paths to the script.**
+- Worktree `data/` is a symlink; the actual replays live under `/Users/user/project/ptcg/data/...`. **Pass absolute paths to the script.**
 
 ### Phase 3 — Markdown conversion via Python script
 
@@ -160,7 +160,7 @@ Do not auto-spawn other skills. Suggest by name only.
 
 ```bash
 python3 .claude/skills/experiment-analysis/scripts/pick_match_pair.py \
-  --replays-dir /Users/user/project/orbit-wars/data/lake/selfplay/matches/replays \
+  --replays-dir /Users/user/project/ptcg/data/lake/selfplay/matches/replays \
   --self-player-id 1 \
   --limit 200
 ```

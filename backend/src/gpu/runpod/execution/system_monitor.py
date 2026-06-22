@@ -14,7 +14,7 @@ CLI usage (typically wired into ``onstart.sh.tmpl``):
 
     python -m gpu.runpod.execution.system_monitor \
         --interval 10 \
-        --output /workspace/orbit-wars/data/output/.../system.log
+        --output /workspace/ptcg/data/output/.../system.log
 """
 
 from __future__ import annotations

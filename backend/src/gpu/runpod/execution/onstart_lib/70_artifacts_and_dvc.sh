@@ -24,7 +24,7 @@ fi
 
 echo "[onstart] step=dvc_add_run"
 # dvc add は cwd 基準 path を取る。RUN_DIR_ABS の絶対 path から repo root を
-# 落として相対 path にする (cwd=/workspace/orbit-wars 前提)。
+# 落として相対 path にする (cwd=/workspace/ptcg 前提)。
 #
 # DVC は symlinked dir 内のファイルに `dvc add` できないため、persist_setup で
 # 張った data/output/models/<CASE_FAMILY> -> /persist/data-output-models-<CASE_FAMILY>
@@ -96,7 +96,7 @@ fi
 echo "[onstart] step=git_push_dvc_meta"
 RUN_DVC_FILE="${RUN_DIR_REL}.dvc"
 if [ -f "${RUN_DVC_FILE}" ]; then
-  git config user.email "runpod-bot@orbit-wars.local"
+  git config user.email "runpod-bot@ptcg.local"
   git config user.name "runpod-bot"
   TARGET_BRANCH="<BRANCH>"
   # GIT_PAT が pod env にあれば https URL に埋め込んで auth (push 用)。clone 経路は

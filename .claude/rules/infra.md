@@ -15,7 +15,7 @@ paths:
 
 ## Scope
 
-Orbit Wars submission artifacts run on Kaggle, so `infra/` is used **only when managing AWS-style cloud resources with Terraform** (training infrastructure, data storage like the DVC remote, CI execution environments, etc.).
+PTCG submission artifacts run on Kaggle, so `infra/` is used **only when managing AWS-style cloud resources with Terraform** (training infrastructure, data storage like the DVC remote, CI execution environments, etc.).
 
 ## Module Structure
 
@@ -115,7 +115,7 @@ provider "aws" {
   default_tags {
     tags = {
       Environment = var.environment
-      Project     = "OrbitWars"
+      Project     = "PTCG"
       ManagedBy   = "Terraform"
     }
   }
@@ -160,7 +160,7 @@ output "db_connection_string" {
 terraform {
   backend "s3" {
     bucket         = "my-terraform-state"
-    key            = "orbit-wars/terraform.tfstate"
+    key            = "ptcg/terraform.tfstate"
     region         = "ap-northeast-1"
     encrypt        = true
     dynamodb_table = "terraform-lock"

@@ -94,7 +94,7 @@ from gpu.runpod.runpod.volumes import (
 
 app = typer.Typer(
     add_completion=False,
-    help="RunPod-driven GPU training basis for Orbit Wars.",
+    help="RunPod-driven GPU training basis for PTCG.",
     no_args_is_help=True,
 )
 console = Console()
@@ -103,7 +103,7 @@ DEFAULT_CASE = "case1"
 DEFAULT_CLOUD_TYPE = "SECURE"
 DEFAULT_COST_LIMIT_USD = 1.5
 ESTIMATED_RUNTIME_HOURS = 0.5
-DEFAULT_VOLUME_NAME = "orbit_wars"
+DEFAULT_VOLUME_NAME = "ptcg"
 DEFAULT_MOUNT_PATH = "/persist"
 DEFAULT_COST_REPORT_DIR = Path("docs/experiment")
 
@@ -503,16 +503,16 @@ def train(
         "AWS_SECRET_ACCESS_KEY": aws_creds.secret_access_key,
         "AWS_DEFAULT_REGION": aws_creds.region,
         "RUNPOD_API_KEY": runpod_api_key,
-        "ORBIT_WARS_RUN_ID": run_id,
-        "ORBIT_WARS_GIT_SHA": commit_sha,
-        "ORBIT_WARS_GIT_BRANCH": branch,
-        "ORBIT_WARS_CASE": case,
+        "PTCG_RUN_ID": run_id,
+        "PTCG_GIT_SHA": commit_sha,
+        "PTCG_GIT_BRANCH": branch,
+        "PTCG_CASE": case,
         # case_family / case_subdir を onstart shell に渡す。imitation case は
         # family=imitation, subdir=<case> となり既存挙動を維持。reinforce 系は
         # family=reinforce, subdir=<caseN> で別ツリーに persist / DVC pull する。
-        "ORBIT_WARS_CASE_FAMILY": _case_family(case),
-        "ORBIT_WARS_CASE_SUBDIR": _case_subdir(case),
-        "ORBIT_WARS_RUNPOD_OFFER_SNAPSHOT_B64": snapshot_b64,
+        "PTCG_CASE_FAMILY": _case_family(case),
+        "PTCG_CASE_SUBDIR": _case_subdir(case),
+        "PTCG_RUNPOD_OFFER_SNAPSHOT_B64": snapshot_b64,
     }
     # GIT_PAT は onstart の git push (.dvc メタコミット) で必要。.env か shell env
     # から取得し、無ければ警告して continue (push はスキップされる)。
@@ -795,12 +795,12 @@ def dev_cmd(
         "AWS_SECRET_ACCESS_KEY": aws_creds.secret_access_key,
         "AWS_DEFAULT_REGION": aws_creds.region,
         "RUNPOD_API_KEY": runpod_api_key,
-        "ORBIT_WARS_RUN_ID": run_id,
-        "ORBIT_WARS_GIT_SHA": commit_sha,
-        "ORBIT_WARS_GIT_BRANCH": branch,
-        "ORBIT_WARS_CASE": case,
-        "ORBIT_WARS_RUNPOD_OFFER_SNAPSHOT_B64": snapshot_b64,
-        "ORBIT_WARS_RUNPOD_MODE": "interactive",
+        "PTCG_RUN_ID": run_id,
+        "PTCG_GIT_SHA": commit_sha,
+        "PTCG_GIT_BRANCH": branch,
+        "PTCG_CASE": case,
+        "PTCG_RUNPOD_OFFER_SNAPSHOT_B64": snapshot_b64,
+        "PTCG_RUNPOD_MODE": "interactive",
     }
     git_pat = load_git_pat()
     if git_pat:

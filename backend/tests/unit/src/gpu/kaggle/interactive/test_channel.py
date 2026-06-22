@@ -273,4 +273,4 @@ def test_cleanup_session_handles_empty_prefix() -> None:
 
 
 def test_default_bucket_is_dvc_bucket() -> None:
-    assert DEFAULT_BUCKET == "orbit-wars-dvc-286854171013"
+    assert DEFAULT_BUCKET == "ptcg-dvc-286854171013"

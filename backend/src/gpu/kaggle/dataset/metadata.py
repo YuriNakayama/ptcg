@@ -31,7 +31,7 @@ def write_dataset_metadata(
         "title": title,
         "licenses": [{"name": license_name}],
         "isPrivate": is_private,
-        "keywords": ["orbit-wars", "snapshot", f"commit={commit_sha[:7]}"],
+        "keywords": ["ptcg", "snapshot", f"commit={commit_sha[:7]}"],
     }
     if subtitle:
         payload["subtitle"] = subtitle

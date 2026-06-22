@@ -30,9 +30,7 @@ bot/src/
 ```
 
 Agent implementations live under `bot/pipeline/<family>/case<N>/` (see
-`.claude/rules/bot/pipeline.md`). The simulator backends and env adapter live
-**outside `bot/`** under `simulator/` (`orbit_wars_vendor`, `orbit_wars_rust`,
-`orbit_wars_jax`, `orbit_wars_sim`) and are consumed as editable packages.
+`.claude/rules/bot/pipeline.md`).
 
 ### Module Design Principles
 

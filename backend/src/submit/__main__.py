@@ -9,10 +9,8 @@ from rich.console import Console
 
 from submit import (
     AuthError,
-    ValidationError,
     build_archive,
     confirm_submission,
-    dry_run,
     ensure_credentials,
     ensure_dvc_artifacts,
     kaggle_submit,
@@ -22,7 +20,7 @@ from submit import (
 from submit.kaggle_api import KaggleCLIError
 
 app = typer.Typer(
-    help="Kaggle Orbit Wars への提出自動化CLI",
+    help="Kaggle PTCG への提出自動化CLI",
     no_args_is_help=True,
 )
 console = Console()
@@ -64,11 +62,6 @@ def submit_cmd(  # noqa: PLR0913 — CLI オプションは並列
         "--wait",
         help="提出後に validation 結果をポーリング",
     ),
-    skip_validation: bool = typer.Option(
-        False,
-        "--skip-validation",
-        help="ローカルドライランをスキップ（非推奨）",
-    ),
     pipeline_dir: Path = typer.Option(
         DEFAULT_PIPELINE_DIR,
         "--pipeline-dir",
@@ -92,21 +85,7 @@ def submit_cmd(  # noqa: PLR0913 — CLI オプションは並列
     pulled = ensure_dvc_artifacts(case_dir)
     console.print(f"  対象: {len(pulled)} files")
 
-    if not skip_validation:
-        console.print("\n[bold]1) ローカルドライラン[/]")
-        try:
-            dry = dry_run(case_dir)
-        except ValidationError as exc:
-            console.print(f"[red]検証失敗:[/]\n{exc}")
-            raise typer.Exit(code=3) from exc
-        console.print(
-            f"  elapsed={dry['elapsed_s']}s steps={dry['steps']} "
-            f"final_statuses={dry['final_statuses']}"
-        )
-    else:
-        console.print("[yellow]検証をスキップしました[/]")
-
-    console.print("\n[bold]2) アーカイブ生成[/]")
+    console.print("\n[bold]1) アーカイブ生成[/]")
     archive = build_archive(
         case_dir,
         output_dir / case,

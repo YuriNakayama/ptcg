@@ -14,8 +14,6 @@ from dataset.storage.analyze import (
 )
 from dataset.storage.loader import (
     list_matches,
-    load_kaggle_replay,
-    load_replay,
     load_replay_payload,
 )
 from dataset.storage.paths import INDEX_DIRNAME, REPLAYS_DIRNAME, index_root
@@ -27,8 +25,6 @@ __all__ = [
     "agent_winrate",
     "index_root",
     "list_matches",
-    "load_kaggle_replay",
-    "load_replay",
     "load_replay_payload",
     "mode_summary",
     "scan_index",

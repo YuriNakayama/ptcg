@@ -18,7 +18,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
 
 BASE_URL = "https://www.kaggle.com/api/i/competitions."
-LEADERBOARD_BOOTSTRAP_URL = "https://www.kaggle.com/competitions/orbit-wars/leaderboard"
+LEADERBOARD_BOOTSTRAP_URL = "https://www.kaggle.com/competitions/ptcg/leaderboard"
 
 
 class KaggleEpisodeError(RuntimeError):
@@ -27,7 +27,7 @@ class KaggleEpisodeError(RuntimeError):
 
 @dataclass(frozen=True)
 class ClientConfig:
-    user_agent: str = "orbit-wars-log-collector/0.1"
+    user_agent: str = "ptcg-log-collector/0.1"
     timeout_sec: float = 30.0
     max_retries: int = 3
     backoff_factor: float = 1.0

@@ -1,8 +1,7 @@
 """Self-play vs baseline summarization helpers shared across cases.
 
 The case-specific `evaluation/eval_vs_baseline.py` wrappers wire the
-challenger / baseline AGENT_REGISTRY keys, run episodes via
-`dataset.selfplay.runner.run_episodes`, and call `summarize_records` here
+challenger / baseline AGENT_REGISTRY keys and call `summarize_records` here
 to compute Wilson 95 % CI over the wins/losses/draws split.
 """
 

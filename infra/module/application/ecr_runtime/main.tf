@@ -1,5 +1,5 @@
 # Vast.ai 学習ノードが pull する Docker base image を ECR で管理する.
-# image には orbit-wars/bot の依存ライブラリ (torch + CUDA wheels 等) を
+# image には ptcg/bot の依存ライブラリ (torch + CUDA wheels 等) を
 # 焼き込んでおき、Vast インスタンス側の uv sync を skip 〜 短縮する.
 
 resource "aws_ecr_repository" "runtime" {
@@ -22,7 +22,7 @@ resource "aws_ecrpublic_repository" "runtime" {
   repository_name = "${var.prefix}-runtime"
 
   catalog_data {
-    about_text        = "Vast.ai runtime base image for orbit-wars (uv + DVC cache baked)."
+    about_text        = "Vast.ai runtime base image for ptcg (uv + DVC cache baked)."
     architectures     = ["x86-64"]
     operating_systems = ["Linux"]
   }
@@ -127,7 +127,7 @@ resource "aws_iam_user_policy" "ecr_push" {
 }
 
 # Push 用 access key を Terraform で発行する. 発行後は出力値を ~/.aws/credentials
-# (profile=orbit-wars-ecr-push) に登録する.
+# (profile=ptcg-ecr-push) に登録する.
 resource "aws_iam_access_key" "ecr_push" {
   user = aws_iam_user.ecr_push.name
 }

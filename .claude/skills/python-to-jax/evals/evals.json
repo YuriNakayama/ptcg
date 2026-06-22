@@ -5,7 +5,7 @@
       "id": 0,
       "name": "single-file-env-wrapper",
       "prompt": "bot/pipeline/reinforce/case2/training/env.py を JAX に書き換えて。GPU で回せるようにしたい。",
-      "expected_output": "Creates env_jax.py beside env.py, ports the OrbitWarsEpisode/reward-shaping logic to fixed-shape masked JAX, and writes a parity pytest that compares ship totals / shaping reward against the Python original within float32 tolerance. Reports green test output and any deferred features.",
+      "expected_output": "Creates env_jax.py beside env.py, ports the PTCGEpisode/reward-shaping logic to fixed-shape masked JAX, and writes a parity pytest that compares ship totals / shaping reward against the Python original within float32 tolerance. Reports green test output and any deferred features.",
       "files": []
     },
     {

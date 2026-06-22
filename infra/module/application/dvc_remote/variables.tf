@@ -4,6 +4,6 @@ variable "bucket_name" {
 }
 
 variable "prefix" {
-  description = "Resource name prefix (e.g. orbit-wars-dev) applied to IAM resources."
+  description = "Resource name prefix (e.g. ptcg-dev) applied to IAM resources."
   type        = string
 }

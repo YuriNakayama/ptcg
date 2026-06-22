@@ -21,8 +21,8 @@ from gpu.kaggle.dataset.metadata import write_dataset_metadata
 def dataset_dir(tmp_path: Path) -> Path:
     write_dataset_metadata(
         tmp_path,
-        slug="yuri/orbit-wars-bot",
-        title="Orbit Wars bot snapshot",
+        slug="yuri/ptcg-bot",
+        title="PTCG bot snapshot",
         commit_sha="abc1234deadbeef",
     )
     return tmp_path
@@ -39,7 +39,7 @@ def test_create_new_dataset_calls_api(dataset_dir: Path) -> None:
         convert_to_csv=False,
         dir_mode="zip",
     )
-    assert result.slug == "yuri/orbit-wars-bot"
+    assert result.slug == "yuri/ptcg-bot"
     assert result.version_notes == "commit=abc1234"
     assert result.commit_sha == "abc1234"
 
@@ -57,7 +57,7 @@ def test_push_dataset_version_calls_api(dataset_dir: Path) -> None:
         convert_to_csv=False,
         dir_mode="zip",
     )
-    assert result.slug == "yuri/orbit-wars-bot"
+    assert result.slug == "yuri/ptcg-bot"
     assert result.version_notes == "commit=abc1234 | tweak"
 
 
@@ -67,7 +67,7 @@ def test_dataset_status_dict_passthrough() -> None:
         "status": "ready",
         "versionNotes": "commit=def5678",
     }
-    result = dataset_status(api, "yuri/orbit-wars-bot")
+    result = dataset_status(api, "yuri/ptcg-bot")
     assert result["status"] == "ready"
     assert result["versionNotes"] == "commit=def5678"
 
@@ -75,13 +75,13 @@ def test_dataset_status_dict_passthrough() -> None:
 def test_latest_version_commit_extracts_sha() -> None:
     api = MagicMock()
     api.dataset_status.return_value = {"versionNotes": "commit=def5678 | tweak"}
-    assert latest_version_commit(api, "yuri/orbit-wars-bot") == "def5678"
+    assert latest_version_commit(api, "yuri/ptcg-bot") == "def5678"
 
 
 def test_latest_version_commit_none_when_missing() -> None:
     api = MagicMock()
     api.dataset_status.return_value = {"versionNotes": "free-form"}
-    assert latest_version_commit(api, "yuri/orbit-wars-bot") is None
+    assert latest_version_commit(api, "yuri/ptcg-bot") is None
 
 
 def test_create_new_dataset_missing_metadata_raises(tmp_path: Path) -> None:

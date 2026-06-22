@@ -1,5 +1,5 @@
-# CodeBuild project: orbit-wars Vast.ai runtime image を ECR に build & push する.
-# Source は S3 zip (`source/orbit-wars-source.zip`) を採用. GitHub OAuth 連携が
+# CodeBuild project: ptcg Vast.ai runtime image を ECR に build & push する.
+# Source は S3 zip (`source/ptcg-source.zip`) を採用. GitHub OAuth 連携が
 # 不要になり Terraform 単独で完全管理可能.
 # 利点:
 #  - ローカル Docker (8GB RAM, builder cache 21GB) に依存しない
@@ -51,12 +51,12 @@ resource "aws_s3_bucket_lifecycle_configuration" "source" {
 
 resource "aws_codebuild_project" "runtime" {
   name         = "${var.prefix}-runtime"
-  description  = "Build & push orbit-wars Vast.ai runtime image to ECR"
+  description  = "Build & push ptcg Vast.ai runtime image to ECR"
   service_role = aws_iam_role.codebuild.arn
 
   source {
     type      = "S3"
-    location  = "${aws_s3_bucket.source.id}/source/orbit-wars-source.zip"
+    location  = "${aws_s3_bucket.source.id}/source/ptcg-source.zip"
     buildspec = "infra/runtime/buildspec.yml"
   }
 

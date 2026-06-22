@@ -5,8 +5,3 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 echo "== bot: format =="
 (cd "$ROOT_DIR/bot" && uv run ruff format .)
-
-if [ -d "$ROOT_DIR/simulator/rust" ] && command -v cargo >/dev/null 2>&1; then
-  echo "== simulator/rust: format =="
-  (cd "$ROOT_DIR/simulator/rust" && cargo fmt)
-fi

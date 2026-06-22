@@ -3,7 +3,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project     = "OrbitWars"
+      Project     = "PTCG"
       Environment = "dev"
       ManagedBy   = "Terraform"
     }
@@ -17,7 +17,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project     = "OrbitWars"
+      Project     = "PTCG"
       Environment = "dev"
       ManagedBy   = "Terraform"
     }
@@ -55,14 +55,14 @@ module "runtime_codebuild" {
 
 # GitHub Actions OIDC role used by `.github/workflows/build-push.yml` to push
 # container images to ECR and run ECS Fargate tasks. Reuses the existing
-# `auto_research-*` ECR/ECS resources rather than creating orbit-wars-specific
+# `auto_research-*` ECR/ECS resources rather than creating ptcg-specific
 # ones; if those are decommissioned the var.* values below need updating.
 data "aws_caller_identity" "current" {}
 
 module "github_actions_oidc" {
   source      = "../../module/application/github_actions_oidc"
   prefix      = var.resource_prefix
-  github_repo = "YuriNakayama/orbit-wars"
+  github_repo = "YuriNakayama/ptcg"
 
   ecr_repository_arns = [
     "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/auto_research-dev-task",

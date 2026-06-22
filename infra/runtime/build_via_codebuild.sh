@@ -9,14 +9,14 @@
 #  4) build-id を表示 (進捗は `aws codebuild batch-get-builds` で確認)
 set -euo pipefail
 
-PROFILE="${AWS_PROFILE:-orbit-wars-admin}"
+PROFILE="${AWS_PROFILE:-ptcg-admin}"
 REPO_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO_DIR"
 
 PROJECT_NAME=$(cd infra/environment/dev && terraform output -raw runtime_codebuild_project_name)
 SOURCE_BUCKET=$(cd infra/environment/dev && terraform output -raw runtime_codebuild_source_bucket)
-SOURCE_KEY="source/orbit-wars-source.zip"
-TMP_ZIP="$(mktemp -t orbit-wars-source.XXXXXX).zip"
+SOURCE_KEY="source/ptcg-source.zip"
+TMP_ZIP="$(mktemp -t ptcg-source.XXXXXX).zip"
 trap 'rm -f "$TMP_ZIP"' EXIT
 
 echo "[codebuild] project=${PROJECT_NAME} source=s3://${SOURCE_BUCKET}/${SOURCE_KEY}"

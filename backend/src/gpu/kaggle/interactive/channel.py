@@ -37,7 +37,7 @@ from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_BUCKET = "orbit-wars-dvc-286854171013"
+DEFAULT_BUCKET = "ptcg-dvc-286854171013"
 PREFIX_ROOT = "kaggle_interactive"
 STDOUT_CAP = 1_000_000  # 1MB cap per side
 STDERR_CAP = 1_000_000

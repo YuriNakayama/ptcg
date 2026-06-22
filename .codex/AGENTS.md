@@ -1,6 +1,6 @@
-# Kaggle Orbit Wars: Bot Agents
+# Kaggle PTCG: Bot Agents
 
-Kaggle [Orbit Wars](https://www.kaggle.com/competitions/orbit-wars) competition project. Develops AI agents on the `kaggle-environments` Orbit Wars environment supporting both 1v1 and 4-player FFA. See [`docs/competition/abstract.md`](../docs/competition/abstract.md) for the full competition spec.
+Kaggle [PTCG](https://www.kaggle.com/competitions/ptcg) competition project. Develops AI agents on the `kaggle-environments` PTCG environment supporting both 1v1 and 4-player FFA. See [`docs/competition/abstract.md`](../docs/competition/abstract.md) for the full competition spec.
 
 ## Agent Pipeline
 
@@ -13,7 +13,7 @@ Kaggle [Orbit Wars](https://www.kaggle.com/competitions/orbit-wars) competition 
 ## Technology Stack
 
 - **Language**: Python 3.13
-- **Simulator**: `kaggle-environments` (Orbit Wars env)
+- **Simulator**: `kaggle-environments` (PTCG env)
 - **Numerics**: NumPy, Pandas, Polars
 - **AI / RL** (optional): PyTorch, Stable-Baselines3, etc. as needed
 - **Testing**: Pytest + pytest-cov, Ruff, Mypy
@@ -26,9 +26,6 @@ bot/                    Python implementation (pyproject.toml / uv.lock live her
   src/
   pipeline/
   tests/                Pytest unit tests
-simulator/              Orbit Wars simulator (official Python vendored copy + Rust reimplementation)
-  python/               Apache-2.0 vendored copy of kaggle_environments/envs/orbit_wars
-  rust/                 PyO3 + maturin Rust simulator (orbit_wars_rust._lib)
 infra/                  Terraform-based infrastructure (AWS, etc.)
   environment/          Per-environment root modules (dev / staging / prod)
   module/               Reusable shared modules
@@ -51,7 +48,7 @@ docs/
 
 | Term | Description |
 |------|-------------|
-| Orbit Wars | Kaggle-hosted simulation match competition. A modern take on Planet Wars |
+| PTCG | Kaggle-hosted simulation match competition. A modern take on Planet Wars |
 | Planet | `[id, owner, x, y, radius, ships, production]`. Static or orbiting |
 | Fleet | `[id, owner, x, y, angle, from_planet_id, ships]`. Speed depends on ship count |
 | Comet | A group of 4 moving planets that appear at turns 50/150/250/350/450 |

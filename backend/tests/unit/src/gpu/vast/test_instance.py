@@ -27,7 +27,7 @@ def _valid_kwargs() -> dict[str, str]:
         "run_id": "20260425-143022__feature-vast-ai-basis__abc1234__seed0",
         "stage": "train_imitation_case1",
         "branch": "feature-vast-ai-basis",
-        "repo_url": "https://github.com/YuriNakayama/orbit-wars.git",
+        "repo_url": "https://github.com/YuriNakayama/ptcg.git",
     }
 
 
@@ -37,7 +37,7 @@ def test_render_onstart_replaces_all_placeholders() -> None:
     assert "20260425-143022__feature-vast-ai-basis__abc1234__seed0" in rendered
     assert "train_imitation_case1" in rendered
     assert "feature-vast-ai-basis" in rendered
-    assert "https://github.com/YuriNakayama/orbit-wars.git" in rendered
+    assert "https://github.com/YuriNakayama/ptcg.git" in rendered
     # No placeholder remains
     for placeholder in (
         "<COMMIT_SHA>",

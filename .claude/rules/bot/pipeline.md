@@ -42,7 +42,7 @@ For anything that runs long (model training: imitation / reinforce on RunPod / K
 ### Crash-safe checkpointing (mandatory)
 
 - Upload the model **weights, logs, and training-time accuracy / metrics to S3 on a suitable cadence** (e.g. every epoch / every iter), not only on a clean finish. A failed run must still leave (a) the latest weights as a backup, (b) enough log to diagnose the failure cause, and (c) the partial training curve to inspect progress.
-- Append metrics incrementally (e.g. `metrics.json` per iter) and update `best.pt` whenever a new best appears, so the in-flight state is observable at any time. Pass an env var such as `ORBIT_WARS_BEST_S3_PREFIX` to the train script and call `s3.upload_file()` on each new best.
+- Append metrics incrementally (e.g. `metrics.json` per iter) and update `best.pt` whenever a new best appears, so the in-flight state is observable at any time. Pass an env var such as `PTCG_BEST_S3_PREFIX` to the train script and call `s3.upload_file()` on each new best.
 
 ### Dry-run before the real run (mandatory)
 
@@ -71,4 +71,4 @@ When building a model with reinforcement learning, run a match against a **fixed
 
 ## Evaluation metric interpretation
 
-Kaggle Orbit Wars publicScore is a **relative metric** computed against other participants' submissions, and the opponent pool drifts over time, so **the same agent can produce very different publicScores depending on submission timing**. Do not use Kaggle-side numbers to judge the merit of a change. **Evaluate agents exclusively on local match results.**
+Kaggle PTCG publicScore is a **relative metric** computed against other participants' submissions, and the opponent pool drifts over time, so **the same agent can produce very different publicScores depending on submission timing**. Do not use Kaggle-side numbers to judge the merit of a change. **Evaluate agents exclusively on local match results.**

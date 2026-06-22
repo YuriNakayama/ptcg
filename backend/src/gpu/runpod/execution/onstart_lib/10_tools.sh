@@ -27,7 +27,7 @@ if ! command -v uv >/dev/null 2>&1; then
   curl -LsSf https://astral.sh/uv/install.sh | sh \
     || echo "[onstart] uv install script failed" >&2
 fi
-export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 if command -v uv >/dev/null 2>&1; then
   echo "[onstart] uv ready: $(uv --version 2>&1 | head -1)"
 else

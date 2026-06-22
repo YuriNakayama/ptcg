@@ -19,7 +19,7 @@ from pathlib import Path
 from gpu.runpod.runpod.ssh import SshEndpoint
 
 # pod 側で git clone される標準パス (onstart_lib/30_persist_and_clone.sh 参照)。
-DEFAULT_REMOTE_REPO_ROOT = "/workspace/orbit-wars"
+DEFAULT_REMOTE_REPO_ROOT = "/workspace/ptcg"
 DEFAULT_REMOTE_BOT_DIR = f"{DEFAULT_REMOTE_REPO_ROOT}/bot"
 
 # ローカル → pod へ送らない (重い・無意味・破壊的) パス。

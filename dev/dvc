@@ -27,8 +27,8 @@ case "$subcommand" in
         # - cache.dir → shared directory under the main repo
         # - AWS profile for the S3 remote
         # .dvc/config.local is gitignored; run once per developer machine.
-        CACHE_DIR="${DVC_CACHE_DIR:-/Users/user/project/orbit-wars/.dvc/cache}"
-        AWS_PROFILE="${ORBIT_WARS_AWS_PROFILE:-orbit-wars}"
+        CACHE_DIR="${DVC_CACHE_DIR:-/Users/user/project/ptcg/.dvc/cache}"
+        AWS_PROFILE="${PTCG_AWS_PROFILE:-ptcg}"
 
         mkdir -p "$CACHE_DIR"
 

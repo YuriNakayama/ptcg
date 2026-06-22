@@ -76,7 +76,7 @@ _ONSTART_LIBS: dict[str, str] = {
 # 古いタグ (pytorch/pytorch:2.4.0-cuda12.4.1-devel-ubuntu22.04) は pull 中
 # に止まる挙動を観測したため runpod/pytorch 系を採用。
 DEFAULT_IMAGE = os.environ.get(
-    "ORBIT_WARS_RUNPOD_IMAGE",
+    "PTCG_RUNPOD_IMAGE",
     "runpod/pytorch:0.7.0-cu1241-torch260-ubuntu2204",
 )
 DEFAULT_DISK_GB = 40

@@ -183,9 +183,9 @@ def test_kaggle_kernel_meta_default_none() -> None:
 
 def test_kaggle_kernel_meta_roundtrip(tmp_path: Path) -> None:
     kk_meta = {
-        "kernel_slug": "yuri/orbit-wars-case1-20260520",
+        "kernel_slug": "yuri/ptcg-case1-20260520",
         "kernel_version": 3,
-        "dataset_slug": "yuri/orbit-wars-bot",
+        "dataset_slug": "yuri/ptcg-bot",
         "dataset_version": "v17",
         "accelerator": "gpu-t4x2",
         "runtime_seconds": 1820,

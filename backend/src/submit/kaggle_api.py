@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-COMPETITION = "orbit-wars"
+COMPETITION = "ptcg"
 
 
 class KaggleCLIError(RuntimeError):

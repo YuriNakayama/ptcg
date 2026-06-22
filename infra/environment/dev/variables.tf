@@ -5,13 +5,13 @@ variable "aws_region" {
 }
 
 variable "dvc_bucket_name" {
-  description = "Globally-unique S3 bucket name for the DVC remote (e.g. orbit-wars-dvc-<account_id>)."
+  description = "Globally-unique S3 bucket name for the DVC remote (e.g. ptcg-dvc-<account_id>)."
   type        = string
 }
 
 variable "resource_prefix" {
   description = "Prefix applied to IAM resources."
   type        = string
-  default     = "orbit-wars-dev"
+  default     = "ptcg-dev"
 }
 

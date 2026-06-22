@@ -49,7 +49,8 @@ class PackagingError(RuntimeError):
 
 def _find_repo_root(case_dir: Path) -> Path | None:
     for p in case_dir.resolve().parents:
-        if (p / ".git").exists() and (p / "bot").is_dir() and (p / "dvc.yaml").exists():
+        has_pkg = (p / "backend").is_dir() or (p / "bot").is_dir()
+        if (p / ".git").exists() and has_pkg and (p / "dvc.yaml").exists():
             return p
     return None
 

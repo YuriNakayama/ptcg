@@ -23,14 +23,14 @@ mark "10_before_clone"
 echo "[onstart] step=clone repo=<REPO_URL> sha=<COMMIT_SHA>"
 mkdir -p /workspace
 cd /workspace
-if [ ! -d orbit-wars ]; then
+if [ ! -d ptcg ]; then
   if [ -n "${GIT_PAT:-}" ]; then
-    git clone "https://x-access-token:${GIT_PAT}@$(echo "<REPO_URL>" | sed 's|https://||')" orbit-wars
+    git clone "https://x-access-token:${GIT_PAT}@$(echo "<REPO_URL>" | sed 's|https://||')" ptcg
   else
-    git clone "<REPO_URL>" orbit-wars
+    git clone "<REPO_URL>" ptcg
   fi
 fi
-cd orbit-wars
+cd ptcg
 git fetch origin "<COMMIT_SHA>" || true
 git checkout "<COMMIT_SHA>"
 
@@ -45,7 +45,7 @@ if [ -d /persist ]; then
   # DVC では管理しない (依存情報は uv.lock が source of truth)。
   mkdir -p /persist/uv-venv-bot
   # attempt 6 (commit 9b49d74) で `uv sync` が以下のエラーで失敗した:
-  #   error: failed to remove directory `/workspace/orbit-wars/bot/.venv/lib`:
+  #   error: failed to remove directory `/workspace/ptcg/bot/.venv/lib`:
   #   Directory not empty (os error 39)
   # 原因: lock hash mismatch を検出した uv が venv を rebuild しようとして
   # rmdir したが、network volume 上で rmdir が空 dir を空でないと報告した。

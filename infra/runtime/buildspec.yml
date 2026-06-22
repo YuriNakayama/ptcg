@@ -1,5 +1,5 @@
-# AWS CodeBuild buildspec for orbit-wars Vast.ai runtime image.
-# Trigger: `aws codebuild start-build --project-name orbit-wars-dev-runtime`
+# AWS CodeBuild buildspec for ptcg Vast.ai runtime image.
+# Trigger: `aws codebuild start-build --project-name ptcg-dev-runtime`
 # (Source は S3 zip; build_via_codebuild.sh が upload + start を行う)
 #
 # 環境変数 (terraform で project に注入される):

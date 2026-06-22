@@ -17,14 +17,14 @@ def _ctx(**overrides: object) -> InteractiveContext:
         "commit_sha": "abc1234deadbeef",
         "branch": "main",
         "case": "case1",
-        "dataset_slug": "yuri/orbit-wars-bot",
+        "dataset_slug": "yuri/ptcg-bot",
         "accelerator": "gpu-t4x2",
         "kaggle_kernel_meta_initial": {
             "kernel_slug": "yuri/dev-case1-run0",
-            "dataset_slug": "yuri/orbit-wars-bot",
+            "dataset_slug": "yuri/ptcg-bot",
             "accelerator": "gpu-t4x2",
         },
-        "s3_bucket": "orbit-wars-dvc-286854171013",
+        "s3_bucket": "ptcg-dvc-286854171013",
         "max_idle_minutes": 480.0,
         "seed": 0,
     }
@@ -49,8 +49,8 @@ def test_render_has_four_cells() -> None:
 def test_cell_a_sets_interactive_flag() -> None:
     nb = render_interactive_notebook(_ctx())
     cell_a = "".join(nb["cells"][0]["source"])
-    assert "ORBIT_WARS_KAGGLE_INTERACTIVE" in cell_a
-    assert "ORBIT_WARS_RUN_ID" in cell_a
+    assert "PTCG_KAGGLE_INTERACTIVE" in cell_a
+    assert "PTCG_RUN_ID" in cell_a
 
 
 def test_cell_a_does_not_leak_secret_values() -> None:
@@ -98,7 +98,7 @@ def test_cell_d_has_s3_loop() -> None:
     cell_d = "".join(nb["cells"][3]["source"])
     assert "kaggle_interactive" in cell_d
     assert "20260521-000000__main__abc1234__seed0" in cell_d
-    assert "orbit-wars-dvc-286854171013" in cell_d
+    assert "ptcg-dvc-286854171013" in cell_d
     # heartbeat + shutdown handlers
     assert "_heartbeat" in cell_d
     assert "__shutdown__" in cell_d

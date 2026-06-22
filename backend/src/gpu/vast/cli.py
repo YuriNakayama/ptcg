@@ -49,7 +49,7 @@ from gpu.vast.volumes import (
 
 app = typer.Typer(
     add_completion=False,
-    help="Vast.ai-driven GPU training basis for Orbit Wars.",
+    help="Vast.ai-driven GPU training basis for PTCG.",
     no_args_is_help=True,
 )
 console = Console()
@@ -111,10 +111,11 @@ def _case_defaults(case: str) -> dict[str, str]:
 
 
 def _repo_root() -> Path:
-    """`bot/` の親ディレクトリ (リポジトリ root) を返す。"""
+    """backend ディレクトリの親 (リポジトリ root) を返す。"""
     here = Path(__file__).resolve()
     for parent in here.parents:
-        if (parent / "bot").is_dir() and (parent / ".git").exists():
+        has_pkg = (parent / "backend").is_dir() or (parent / "bot").is_dir()
+        if has_pkg and (parent / ".git").exists():
             return parent
     raise RuntimeError(f"repo root not found from {here}")
 
@@ -208,7 +209,7 @@ def train(
         help="既存 volume を /persist に link. 省略 + --volume-name 一致なら自動再利用",
     ),
     volume_name: str = typer.Option(
-        "orbit_wars_cache",
+        "ptcg_cache",
         "--volume-name",
         help=(
             "自動再利用 / 新規作成時の volume name. "
@@ -363,10 +364,10 @@ def train(
             "AWS_SECRET_ACCESS_KEY": aws_creds.secret_access_key,
             "AWS_DEFAULT_REGION": aws_creds.region,
             "VAST_API_KEY": vast_api_key,
-            "ORBIT_WARS_RUN_ID": run_id,
-            "ORBIT_WARS_GIT_SHA": commit_sha,
-            "ORBIT_WARS_GIT_BRANCH": branch,
-            "ORBIT_WARS_CASE": case,
+            "PTCG_RUN_ID": run_id,
+            "PTCG_GIT_SHA": commit_sha,
+            "PTCG_GIT_BRANCH": branch,
+            "PTCG_CASE": case,
         }
     )
     instance_id = create_instance(

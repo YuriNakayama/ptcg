@@ -127,7 +127,7 @@ def _run_once(
     seed: int, agent_names: list[str], make: object, resolve: object
 ) -> tuple[object, int]:
     callables = [resolve(n) for n in agent_names]  # type: ignore[operator]
-    env = make("orbit_wars", configuration={"agents": len(callables), "seed": seed})  # type: ignore[operator]
+    env = make("ptcg", configuration={"agents": len(callables), "seed": seed})  # type: ignore[operator]
     env.run(callables)  # type: ignore[attr-defined]
     return env, _winner_from_state(env.state)  # type: ignore[attr-defined]
 

@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "bot/**"
-      - "simulator/**"
       - ".github/workflows/build-push.yml"
   workflow_dispatch:
     inputs:
@@ -30,8 +29,8 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    # PyTorch CUDA base + uv sync (3GB CUDA wheels) + Rust toolchain + DVC
-    # cache sync regularly take 20-30 min on the GitHub-hosted runner.
+    # PyTorch CUDA base + uv sync (3GB CUDA wheels) + DVC cache sync
+    # regularly take 20-30 min on the GitHub-hosted runner.
     timeout-minutes: 60
     outputs:
       image: ${{ steps.build.outputs.image }}

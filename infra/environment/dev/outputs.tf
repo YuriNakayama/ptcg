@@ -9,7 +9,7 @@ output "dvc_iam_user_name" {
 }
 
 output "dvc_iam_access_key_id" {
-  description = "Access key ID. Add to ~/.aws/credentials under profile `orbit-wars`."
+  description = "Access key ID. Add to ~/.aws/credentials under profile `ptcg`."
   value       = module.dvc_remote.iam_access_key_id
   sensitive   = true
 }

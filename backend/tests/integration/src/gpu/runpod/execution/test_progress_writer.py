@@ -12,7 +12,7 @@ from gpu.runpod.execution import progress
 def test_write_progress_marker_writes_to_s3(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("ORBIT_WARS_RUN_ID", "rid_abc")
+    monkeypatch.setenv("PTCG_RUN_ID", "rid_abc")
     monkeypatch.setenv("RUNPOD_POD_ID", "pod_xyz")
     client = MagicMock()
     client.put_object.return_value = {}
@@ -34,7 +34,7 @@ def test_write_progress_marker_writes_to_s3(
 def test_write_progress_marker_returns_false_when_run_id_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("ORBIT_WARS_RUN_ID", raising=False)
+    monkeypatch.delenv("PTCG_RUN_ID", raising=False)
     client = MagicMock()
     ok = progress.write_progress_marker("99_done", s3_client=client)
     assert ok is False
@@ -44,7 +44,7 @@ def test_write_progress_marker_returns_false_when_run_id_missing(
 def test_write_progress_marker_swallows_s3_errors(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("ORBIT_WARS_RUN_ID", "rid_abc")
+    monkeypatch.setenv("PTCG_RUN_ID", "rid_abc")
     client = MagicMock()
     client.put_object.side_effect = RuntimeError("network down")
     ok = progress.write_progress_marker("99_done", s3_client=client)

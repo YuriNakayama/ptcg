@@ -114,19 +114,19 @@ def _cell_env_setup(ctx: InteractiveContext, meta_json: str) -> str:
     必要はなく、private dataset 同梱で配送できる。
     """
     payload = {
-        "ORBIT_WARS_RUN_ID": ctx.run_id,
-        "ORBIT_WARS_GIT_SHA": ctx.commit_sha,
-        "ORBIT_WARS_GIT_BRANCH": ctx.branch,
-        "ORBIT_WARS_CASE": ctx.case,
-        "ORBIT_WARS_KAGGLE_KERNEL_SLUG": ctx.kaggle_kernel_meta_initial.get(
+        "PTCG_RUN_ID": ctx.run_id,
+        "PTCG_GIT_SHA": ctx.commit_sha,
+        "PTCG_GIT_BRANCH": ctx.branch,
+        "PTCG_CASE": ctx.case,
+        "PTCG_KAGGLE_KERNEL_SLUG": ctx.kaggle_kernel_meta_initial.get(
             "kernel_slug", ""
         ),
-        "ORBIT_WARS_KAGGLE_KERNEL_VERSION": str(
+        "PTCG_KAGGLE_KERNEL_VERSION": str(
             ctx.kaggle_kernel_meta_initial.get("kernel_version", "")
         ),
-        "ORBIT_WARS_KAGGLE_ACCELERATOR": ctx.accelerator,
-        "ORBIT_WARS_KAGGLE_KERNEL_META": meta_json,
-        "ORBIT_WARS_KAGGLE_INTERACTIVE": "1",
+        "PTCG_KAGGLE_ACCELERATOR": ctx.accelerator,
+        "PTCG_KAGGLE_KERNEL_META": meta_json,
+        "PTCG_KAGGLE_INTERACTIVE": "1",
     }
     return (
         "# cell A: env setup (interactive) + load AWS creds\n"
@@ -202,7 +202,7 @@ def _cell_install_wheels(dataset_mount: str) -> str:
     return (
         "# cell B: discover dataset mount, mirror to writable REPO_ROOT\n"
         "import os, glob, shutil, subprocess\n"
-        "REPO_ROOT = '/tmp/orbit-wars-repo'\n"
+        "REPO_ROOT = '/tmp/ptcg-repo'\n"
         f"EXPECTED = {dataset_mount!r}\n"
         "def _find_mount(target_marker='bot'):\n"
         "    for root, dirs, files in os.walk('/kaggle/input'):\n"
@@ -250,7 +250,7 @@ def _cell_install_bot(dataset_mount: str) -> str:
     return (
         "# cell C: make bot package importable + install boto3 for S3 channel\n"
         "import sys, subprocess\n"
-        "REPO_ROOT = '/tmp/orbit-wars-repo'\n"
+        "REPO_ROOT = '/tmp/ptcg-repo'\n"
         "for p in [REPO_ROOT + '/bot/src', REPO_ROOT + '/bot', REPO_ROOT]:\n"
         "    if p not in sys.path:\n"
         "        sys.path.insert(0, p)\n"
@@ -296,7 +296,7 @@ def _cell_interactive_loop(ctx: InteractiveContext) -> str:
         "    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace('+00:00','Z')\n"
         "def _heartbeat(state, **extra):\n"
         "    payload = {'state': state, 'iso': _iso(),\n"
-        "               'run_id': os.environ.get('ORBIT_WARS_RUN_ID',''), **extra}\n"
+        "               'run_id': os.environ.get('PTCG_RUN_ID',''), **extra}\n"
         "    s3.put_object(Bucket=BUCKET, Key=f'{PREFIX}/state/heartbeat.json',\n"
         "                  Body=json.dumps(payload).encode('utf-8'))\n"
         "def _run_cmd(cmd):\n"

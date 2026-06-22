@@ -2,7 +2,7 @@
 
 学習 run 1 回ごとに生成する notebook。cell 構成:
     A: env setup (os.environ.update + run_dir 作成)
-    B: pip install /kaggle/input/<dataset>/wheels/*.whl  (Rust wheel)
+    B: pip install /kaggle/input/<dataset>/wheels/*.whl  (pre-built wheels)
     C: pip install -e /kaggle/input/<dataset>/bot/
     D: train 実行 (subprocess → train.log)
     E: artifact 収集 (run_dir に集約)
@@ -107,27 +107,20 @@ def _code_cell(source: str) -> dict[str, Any]:
 
 def _cell_env_setup(ctx: RenderContext, run_dir: str, meta_json: str) -> str:
     payload = {
-        "ORBIT_WARS_RUN_ID": ctx.run_id,
-        "ORBIT_WARS_GIT_SHA": ctx.commit_sha,
-        "ORBIT_WARS_GIT_BRANCH": ctx.branch,
-        "ORBIT_WARS_CASE": ctx.case,
-        "ORBIT_WARS_KAGGLE_KERNEL_SLUG": ctx.kaggle_kernel_meta_initial.get(
+        "PTCG_RUN_ID": ctx.run_id,
+        "PTCG_GIT_SHA": ctx.commit_sha,
+        "PTCG_GIT_BRANCH": ctx.branch,
+        "PTCG_CASE": ctx.case,
+        "PTCG_KAGGLE_KERNEL_SLUG": ctx.kaggle_kernel_meta_initial.get(
             "kernel_slug", ""
         ),
-        "ORBIT_WARS_KAGGLE_KERNEL_VERSION": str(
+        "PTCG_KAGGLE_KERNEL_VERSION": str(
             ctx.kaggle_kernel_meta_initial.get("kernel_version", "")
         ),
-        "ORBIT_WARS_KAGGLE_ACCELERATOR": ctx.accelerator,
-        "ORBIT_WARS_KAGGLE_KERNEL_META": meta_json,
-        "ORBIT_WARS_RUN_DIR": run_dir,
+        "PTCG_KAGGLE_ACCELERATOR": ctx.accelerator,
+        "PTCG_KAGGLE_KERNEL_META": meta_json,
+        "PTCG_RUN_DIR": run_dir,
     }
-    # reinforce_* cases run RL rollouts via kaggle_environments. The Kaggle
-    # Kernel dataset does not ship the manylinux Rust wheel by default, so
-    # force the vendored Python simulator backend to avoid ImportError on
-    # `orbit_wars_rust`. Imitation cases don't touch the simulator at train
-    # time so their default (Rust) backend is left alone.
-    if ctx.case.startswith("reinforce_"):
-        payload["ORBIT_WARS_BACKEND"] = "python"
     return (
         "# cell A: env setup\n"
         "import os\n"
@@ -140,19 +133,19 @@ def _cell_env_setup(ctx: RenderContext, run_dir: str, meta_json: str) -> str:
 def _cell_install_wheels(dataset_mount: str) -> str:
     """Discover the actual dataset mount path, copy / symlink it into a writable
     REPO_ROOT (Kaggle datasets normally arrive at /kaggle/input/<slug>), then
-    install Rust wheels (if any).
+    install any pre-built wheels (if any).
 
     Kaggle ``dir_mode='zip'`` uploads compress folders during upload, but the
     files are **unpacked on the dataset side**: at runtime the dataset mount
-    contains a normal directory tree (``bot/``, ``simulator/``, ``data/``,
-    ``params.yaml``). We mirror that into ``/tmp/orbit-wars-repo/`` so
+    contains a normal directory tree (``bot/``, ``data/``,
+    ``params.yaml``). We mirror that into ``/tmp/ptcg-repo/`` so
     ``find_repo_root()``'s ``(bot/, .git/)`` sentinel pair is satisfied and
     editable installs work.
     """
     return (
         "# cell B: discover dataset mount, mirror to writable REPO_ROOT\n"
         "import os, glob, shutil, subprocess\n"
-        "REPO_ROOT = '/tmp/orbit-wars-repo'\n"
+        "REPO_ROOT = '/tmp/ptcg-repo'\n"
         f"EXPECTED = {dataset_mount!r}\n"
         "def _find_mount(target_marker='bot'):\n"
         "    # Kaggle mounts datasets in a few different layouts depending on\n"
@@ -247,14 +240,11 @@ def _cell_install_bot(dataset_mount: str) -> str:
         "# process never imports the stale Kaggle torch wheel — once a\n"
         "# C extension is loaded it cannot be replaced safely).\n"
         "import sys, subprocess, json, os\n"
-        "REPO_ROOT = '/tmp/orbit-wars-repo'\n"
+        "REPO_ROOT = '/tmp/ptcg-repo'\n"
         "_paths = [\n"
         "    REPO_ROOT + '/bot/src',\n"
         "    REPO_ROOT + '/bot',\n"
         "    REPO_ROOT,\n"
-        "    REPO_ROOT + '/simulator/jax',\n"
-        "    REPO_ROOT + '/simulator/adapter',\n"
-        "    REPO_ROOT + '/simulator/python',\n"
         "]\n"
         "for p in _paths:\n"
         "    if p not in sys.path:\n"
@@ -343,7 +333,7 @@ def _cell_install_jax_cuda() -> str:
 
     重要な制約:
     - `pip install --reinstall jax[cuda12]` は **避ける** (既ロード jax の
-      共有ライブラリハンドルが invalid 化して SIGABRT、orbit-wars README
+      共有ライブラリハンドルが invalid 化して SIGABRT、ptcg README
       で観測済)。plugin + pjrt + cudnn を素直に追加 install する。
     - jax-cuda12-plugin 0.10 は compile-time CuDNN 9.8 を期待する。Kaggle
       の base image は CuDNN 9.x 系だが version が plugin と合わないと
@@ -432,7 +422,7 @@ def _cell_parquet_to_npy(ctx: RenderContext) -> str:
     _npy_dir_for() が見るパス (<stem>_npy/) に揃える。
     """
     case = ctx.case
-    mart_dir = f"/tmp/orbit-wars-repo/data/mart/imitation/{case}"
+    mart_dir = f"/tmp/ptcg-repo/data/mart/imitation/{case}"
     return (
         "# cell C2: parquet -> per-column .npy (case11 only)\n"
         "import os, sys, subprocess\n"
@@ -453,15 +443,12 @@ def _cell_parquet_to_npy(ctx: RenderContext) -> str:
         "]\n"
         "env = os.environ.copy()\n"
         "env['PYTHONPATH'] = (\n"
-        "    '/tmp/orbit-wars-repo/bot/src:/tmp/orbit-wars-repo/bot:'\n"
-        "    '/tmp/orbit-wars-repo:'\n"
-        "    '/tmp/orbit-wars-repo/simulator/jax:'\n"
-        "    '/tmp/orbit-wars-repo/simulator/adapter:'\n"
-        "    '/tmp/orbit-wars-repo/simulator/python'\n"
+        "    '/tmp/ptcg-repo/bot/src:/tmp/ptcg-repo/bot:'\n"
+        "    '/tmp/ptcg-repo'\n"
         ")\n"
         "print('running:', ' '.join(cmd))\n"
         "proc = subprocess.run(\n"
-        "    cmd, cwd='/tmp/orbit-wars-repo/bot', env=env, check=False,\n"
+        "    cmd, cwd='/tmp/ptcg-repo/bot', env=env, check=False,\n"
         ")\n"
         "if proc.returncode != 0:\n"
         "    raise SystemExit(\n"
@@ -487,21 +474,18 @@ def _cell_train(ctx: RenderContext, run_dir: str, dataset_mount: str) -> str:
         f"run_dir = {run_dir!r}\n"
         "log_path = os.path.join(run_dir, 'train.log')\n"
         f"cmd = [sys.executable, '-m', {ctx.train_module!r}] + {args!r}\n"
-        "cwd = '/tmp/orbit-wars-repo/bot'\n"
+        "cwd = '/tmp/ptcg-repo/bot'\n"
         "env = os.environ.copy()\n"
         "env['PYTHONPATH'] = (\n"
-        "    '/tmp/orbit-wars-repo/bot/src:/tmp/orbit-wars-repo/bot:'\n"
-        "    '/tmp/orbit-wars-repo:'\n"
-        "    '/tmp/orbit-wars-repo/simulator/jax:'\n"
-        "    '/tmp/orbit-wars-repo/simulator/adapter:'\n"
-        "    '/tmp/orbit-wars-repo/simulator/python'\n"
+        "    '/tmp/ptcg-repo/bot/src:/tmp/ptcg-repo/bot:'\n"
+        "    '/tmp/ptcg-repo'\n"
         ")\n"
         "# (CUDA enabled — relying on Kaggle's pre-installed torch wheel which\n"
-        "#  ships sm_75 kernels for T4. Set ORBIT_WARS_KAGGLE_FORCE_CPU=1 in\n"
+        "#  ships sm_75 kernels for T4. Set PTCG_KAGGLE_FORCE_CPU=1 in\n"
         "#  the kernel env to fall back to CPU.)\n"
-        "if os.environ.get('ORBIT_WARS_KAGGLE_FORCE_CPU') == '1':\n"
+        "if os.environ.get('PTCG_KAGGLE_FORCE_CPU') == '1':\n"
         "    env['CUDA_VISIBLE_DEVICES'] = ''\n"
-        "    print('CUDA disabled via ORBIT_WARS_KAGGLE_FORCE_CPU')\n"
+        "    print('CUDA disabled via PTCG_KAGGLE_FORCE_CPU')\n"
         "print('running:', ' '.join(cmd), 'cwd=', cwd)\n"
         "with open(log_path, 'w') as logf:\n"
         "    proc = subprocess.run(\n"
@@ -518,7 +502,7 @@ def _cell_train(ctx: RenderContext, run_dir: str, dataset_mount: str) -> str:
 
 
 def _cell_collect_artifacts(ctx: RenderContext, run_dir: str) -> str:
-    # The train cell sets ORBIT_WARS_RUN_DIR=run_dir, so train_jax/train write
+    # The train cell sets PTCG_RUN_DIR=run_dir, so train_jax/train write
     # directly into `run_dir` (= /kaggle/working/runs/<id>). This cell is a
     # belt-and-suspenders fallback that also pulls anything a case wrote under
     # its config-default tree (data/output/models/<family>/<subdir>/runs/<id>).
@@ -530,7 +514,7 @@ def _cell_collect_artifacts(ctx: RenderContext, run_dir: str) -> str:
     family = case_family(ctx.case)
     subdir = case_subdir(ctx.case)
     src = (
-        f"/tmp/orbit-wars-repo/data/output/models/{family}/{subdir}/runs/{ctx.run_id}/"
+        f"/tmp/ptcg-repo/data/output/models/{family}/{subdir}/runs/{ctx.run_id}/"
     )
     return (
         "# cell E: collect artifacts into run_dir\n"

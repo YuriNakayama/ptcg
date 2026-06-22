@@ -23,7 +23,7 @@ dev/kaggle            # Kaggle Notebook free-tier GPU (train / pull / promote / 
 
 ## Long-running Training Checkpoint Policy
 
-Long-running training (RunPod / Kaggle / Vast runs expected to exceed 1h) **must upload intermediate artifacts such as best.pt to S3 (or the DVC remote) on every iter, immediately**. A Kaggle Kernel only commits `/kaggle/working` to its output on a clean finish, so intermediate weights are discarded on timeout / ERROR (and lost to preemption on RunPod). Always pass an env var such as `ORBIT_WARS_BEST_S3_PREFIX` to the train script and adopt the implementation pattern of calling `s3.upload_file()` on every new best. When adding a new training platform, satisfy this convention before putting it into production use.
+Long-running training (RunPod / Kaggle / Vast runs expected to exceed 1h) **must upload intermediate artifacts such as best.pt to S3 (or the DVC remote) on every iter, immediately**. A Kaggle Kernel only commits `/kaggle/working` to its output on a clean finish, so intermediate weights are discarded on timeout / ERROR (and lost to preemption on RunPod). Always pass an env var such as `PTCG_BEST_S3_PREFIX` to the train script and adopt the implementation pattern of calling `s3.upload_file()` on every new best. When adding a new training platform, satisfy this convention before putting it into production use.
 
 ## DVC Commands
 
@@ -39,7 +39,7 @@ dev/dvc <subcommand> [args...]      # Pass-through to `dvc <subcommand>`
 
 `data/lake/selfplay/matches/` (selfplay runner output) and `data/lake/kaggle_episodes/matches/` (Kaggle scraper output) are tracked at the directory level via `dev/dvc add`. When the selfplay run produces new history, either pass `--dvc-add` to update automatically, or run `dev/dvc add data/lake/selfplay/matches` → `git add *.dvc` → `dev/dvc push` manually.
 
-**Concurrent execution across multiple worktrees is discouraged**: the DVC cache at `/Users/user/project/orbit-wars/.dvc/cache` is shared between worktrees, so simultaneously running `dev/dvc repro` / `dev/dvc pull` / `dev/dvc add` may cause lock contention.
+**Concurrent execution across multiple worktrees is discouraged**: the DVC cache at `/Users/user/project/ptcg/.dvc/cache` is shared between worktrees, so simultaneously running `dev/dvc repro` / `dev/dvc pull` / `dev/dvc add` may cause lock contention.
 
 ## Vast.ai GPU Training
 
@@ -195,7 +195,7 @@ dev/kaggle info <run_id>
 
 # 3) run arbitrary bash on the kernel (via S3, equivalent to ssh-exec)
 dev/kaggle exec <run_id> -- python -c "import torch; print(torch.cuda.is_available())"
-dev/kaggle exec <run_id> --cwd /tmp/orbit-wars-repo/bot -- pytest tests/unit/
+dev/kaggle exec <run_id> --cwd /tmp/ptcg-repo/bot -- pytest tests/unit/
 
 # 4) transfer a local file to the kernel (equivalent to rsync push)
 dev/kaggle sync <run_id> --file bot/pipeline/imitation/case1/training/train.py

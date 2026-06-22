@@ -1,0 +1,126 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# common
+
+## env files (can opt-in for committing if needed)
+.env
+.env.local
+
+log/
+
+## working directory
+docs/works
+
+# frontend
+
+## dependencies
+/frontend/node_modules
+/frontend/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+## testing
+/frontend/coverage
+
+## next.js
+/frontend/.next/
+/frontend/out/
+
+## production
+/frontend/build
+
+## misc
+.DS_Store
+*.pem
+
+## debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+## vercel
+.vercel
+
+## typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# backend
+## python
+**/__pycache__
+*.pyc
+*.log
+.venv
+.pytest_cache
+.ruff_cache
+.coverage
+.coverage.*
+.mypy_cache
+backend/tests/coverage/
+
+# infra
+
+## terraform
+# Terraform files
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+tfplan.out
+.terraform
+.terraform.lock.hcl
+.infracost
+
+# Terraform variables
+*.auto.tfvars
+*.auto.tfvars.json
+
+*.db
+
+# data — actual contents are DVC-managed; only stubs / docs land in git.
+# Includes data/output/ (Vast.ai run outputs; see data/output/README.md).
+# `/data` (worktree symlink to main repo's data/) is also untracked.
+/data
+/data/**
+!/data/**/
+!/data/**/*.dvc
+!/data/**/.gitignore
+!/data/**/*.md
+!/data/**/.gitkeep
+# .dvc ディレクトリの自動生成 .gitignore も拾えるようにする
+!/data/.gitignore
+
+# DVC
+/.dvc/tmp
+/.dvc/config.local
+/.dvc/cache
+
+# Rust build artifacts (simulator/rust/)
+simulator/rust/target/
+
+# DVC-managed weights (formerly git-tracked)
+bot/pipeline/imitation/case1/policy/weights.pt
+bot/pipeline/imitation/case5/policy/weights.pt
+bot/pipeline/reinforce/case1/policy/weights.pt
+
+# Local eval artifacts (selfplay runner writes match index here when invoked
+# with default data_root). Real outputs go to data/mart/.
+bot/data/
+
+# Terraform vars (contain secrets)
+infra/**/terraform.tfvars
+
+# kaggle credentials
+.kaggle/
+kaggle.json
+
+# claude code scheduled tasks (local runtime state)
+.claude/scheduled_tasks.lock
+
+# skill-creator workspaces (per-skill eval outputs / benchmarks; reproducible)
+.claude/skills/*-workspace/

@@ -15,5 +15,5 @@ output "source_bucket_name" {
 
 output "source_object_key" {
   description = "S3 key for the source zip (CodeBuild source location)"
-  value       = "source/orbit-wars-source.zip"
+  value       = "source/ptcg-source.zip"
 }

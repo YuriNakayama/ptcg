@@ -38,21 +38,3 @@ def load_replay_payload(match_id: str, data_root: Path) -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise ValueError(f"replay payload is not a dict: {type(parsed).__name__}")
     return parsed
-
-
-def load_replay(match_id: str, data_root: Path) -> Any:
-    """Reconstruct an Orbit Wars Environment from a stored replay."""
-    from orbit_wars_sim import make_orbit_wars_env
-
-    payload = load_replay_payload(match_id, data_root=data_root)
-    if payload.get("name", "orbit_wars") != "orbit_wars":
-        raise ValueError("only orbit_wars replays are supported")
-    return make_orbit_wars_env(
-        configuration=payload.get("configuration", {}),
-        steps=payload.get("steps", []),
-    )
-
-
-def load_kaggle_replay(episode_id: int, data_root: Path) -> Any:
-    """Load a Kaggle-sourced episode replay as an Environment."""
-    return load_replay(f"kaggle_ep_{episode_id}", data_root=data_root)

@@ -32,7 +32,7 @@ def test_list_volumes_parses_payload() -> None:
                     "networkVolumes": [
                         {
                             "id": "vol-1",
-                            "name": "orbit_wars_cache_runpod",
+                            "name": "ptcg_cache_runpod",
                             "size": 15,
                             "dataCenterId": "US-KS-2",
                         },
@@ -50,7 +50,7 @@ def test_list_volumes_parses_payload() -> None:
     volumes = list_volumes(sdk)
     assert len(volumes) == 2
     assert volumes[0].id == "vol-1"
-    assert volumes[0].name == "orbit_wars_cache_runpod"
+    assert volumes[0].name == "ptcg_cache_runpod"
     assert volumes[0].size_gb == 15
     assert volumes[0].data_center_id == "US-KS-2"
 
@@ -191,7 +191,7 @@ def test_create_volume_missing_id_in_response(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_validate_volume_name_accepts_safe_chars() -> None:
-    validate_volume_name("orbit_wars_cache_runpod")
+    validate_volume_name("ptcg_cache_runpod")
     validate_volume_name("abc-xyz-123")
 
 

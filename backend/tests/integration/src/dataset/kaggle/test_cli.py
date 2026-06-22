@@ -113,7 +113,7 @@ def test_list_empty_prints_no_matches(tmp_path: Path) -> None:
 
 def test_inspect_reads_stored_replay(tmp_path: Path) -> None:
     payload = {
-        "name": "orbit_wars",
+        "name": "ptcg",
         "steps": [
             [{"status": "ACTIVE", "reward": 0.0}, {"status": "ACTIVE", "reward": 0.0}],
             [{"status": "DONE", "reward": 10.0}, {"status": "DONE", "reward": -5.0}],

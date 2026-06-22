@@ -13,7 +13,7 @@ from pathlib import Path
 
 from dataset.kaggle.types import TeamRank
 
-COMPETITION = "orbit-wars"
+COMPETITION = "ptcg"
 
 
 class KaggleLeaderboardError(RuntimeError):

@@ -41,7 +41,7 @@ data/
 ## DVC management
 
 - Track each directory under lake / mart / output with `dvc add` at the directory level. Commit only the generated `*.dvc` files to git
-- S3 remote: `s3://orbit-wars-dvc-286854171013/remote`
+- S3 remote: `s3://ptcg-dvc-286854171013/remote`
 - Fetch real contents with `dev/dvc pull` (or `uv run --directory bot dvc pull`)
 - See CLAUDE.md / `.claude/rules/command.md` for detailed DVC operations
 
@@ -61,7 +61,7 @@ Real data (parquet, json.gz, pt, tar.gz, png, etc.) must never be committed.
 - In worktrees, the entire `data/` directory becomes a **symlink** to the main repository's `data/` (`dev/sync-data` sets this up)
 - Real data generated or fetched inside a worktree must be merged into main and replaced with the symlink via `dev/sync-data`
 - **Do not accumulate real data in a local `data/` inside a worktree.** Run `dev/sync-data` to merge as soon as data accumulates
-- The DVC cache (`/Users/user/project/orbit-wars/.dvc/cache`) is shared across all worktrees
+- The DVC cache (`/Users/user/project/ptcg/.dvc/cache`) is shared across all worktrees
 
 ## Prohibitions
 

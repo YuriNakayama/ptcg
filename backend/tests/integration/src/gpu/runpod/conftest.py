@@ -31,7 +31,7 @@ def mock_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
 def mock_git(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "gpu.runpod.cli.app._git_remote_url",
-        lambda: "https://github.com/YuriNakayama/orbit-wars.git",
+        lambda: "https://github.com/YuriNakayama/ptcg.git",
     )
     monkeypatch.setattr(
         "gpu.runpod.cli.app._git_current_branch", lambda: "feature-test"

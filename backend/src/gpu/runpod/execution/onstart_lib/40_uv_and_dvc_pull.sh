@@ -1,10 +1,10 @@
 mark "20_clone_done"
 # uv は冒頭で前倒し install 済みのはず。万一 PATH が落ちていれば再 export。
-export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 if ! command -v uv >/dev/null 2>&1; then
   echo "[onstart] step=install_uv (early install missed; fallback)"
   curl -LsSf https://astral.sh/uv/install.sh | sh
-  export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+  export PATH="$HOME/.local/bin:$PATH"
 fi
 
 mark "30_before_uv_sync"
@@ -142,11 +142,6 @@ PY_BIN="$(pwd)/bot/.venv/bin/python"
 DVC_BIN="${PY_BIN} -m dvc"
 echo "[onstart] iter12 fix: pinned PY_BIN=${PY_BIN} DVC_BIN=${DVC_BIN}"
 
-# reinforce family は on-policy で env.step() を回す唯一の case 群なので、
-# Rust 製シミュレータ `orbit_wars_rust` (PyO3 + maturin) の Linux .so を
-# 学習開始前に build する。imitation case は parquet-based BC で env を
-# 一切使わないため build 不要だった (rust .so は worktree の darwin 版が
-# git untracked で残っているのみ)。
 # Pre-check the venv before any secondary `uv sync --group <X>` call.
 # The original detection at line ~47 only runs before the FIRST sync;
 # subsequent group syncs can hit a poisoned persisted venv from a
@@ -156,7 +151,7 @@ echo "[onstart] iter12 fix: pinned PY_BIN=${PY_BIN} DVC_BIN=${DVC_BIN}"
 #  was found)" (observed on RunPod EU-RO-1 pods 20260520-102638 and
 # 20260520-103216 back-to-back). The reset logic is identical to the
 # first-sync block but lives in a function so we can call it before
-# both `--group env` and `--group cuda`.
+# the `--group cuda` sync.
 check_and_reset_broken_venv() {
   if [ ! -x bot/.venv/bin/python ]; then
     echo "[onstart] secondary uv sync: detected broken venv (bin/python missing); resetting"
@@ -176,81 +171,6 @@ check_and_reset_broken_venv() {
   fi
   return 0
 }
-
-if [ "<CASE_FAMILY>" = "reinforce" ]; then
-  echo "[onstart] step=build_rust_sim (reinforce family のみ)"
-  # reinforce は on-policy で env.step() を回すため Rust 製シミュレータの
-  # Linux .so が必要。bot の dependency-groups.env に maturin を入れて
-  # `uv sync --group env` で入れる方が pip 経路を回避できて確実。
-  # imitation case は parquet-based BC で env を使わないため env group を
-  # 入れずに済む (default sync は --no-dev で env group も skip)。
-  if ! check_and_reset_broken_venv; then
-    mark "45_build_rust_sim_failed"
-    exit 1
-  fi
-  echo "[onstart] build_rust_sim: installing maturin via uv sync --group env"
-  # Capture full output to /tmp/uv_env_sync.log so we have at least a
-  # post-mortem hint when the pod gets cleaned up (onstart.log は S3 へ
-  # 上がる前に terminate されることがあり診断できないため)。
-  UV_ENV_LOG="/tmp/uv_env_sync.log"
-  if ! ( cd bot && uv sync --no-dev --group env --frozen ) >"${UV_ENV_LOG}" 2>&1; then
-    echo "[onstart] build_rust_sim: maturin install FAILED — uv sync log tail:" >&2
-    tail -30 "${UV_ENV_LOG}" >&2 || true
-    # S3 へ即 upload。pod が消える前に保全。
-    if command -v aws >/dev/null 2>&1; then
-      aws s3 cp "${UV_ENV_LOG}" \
-        "s3://orbit-wars-dvc-286854171013/remote/runpod_artifacts/<RUN_ID>/uv_env_sync.log" \
-        2>&1 | head -3 || true
-    fi
-    mark "45_build_rust_sim_failed"
-    exit 1
-  fi
-  echo "[onstart] uv sync --group env ok; checking maturin binary"
-  if [ ! -x bot/.venv/bin/maturin ]; then
-    echo "[onstart] build_rust_sim: bot/.venv/bin/maturin not present after sync" >&2
-    ls -la bot/.venv/bin/ 2>&1 | grep -iE "maturin|^total" >&2 || true
-    mark "45_build_rust_sim_failed"
-    exit 1
-  fi
-  echo "[onstart] maturin $(bot/.venv/bin/maturin --version 2>&1 | head -1)"
-  # Rust toolchain (cargo) の存在確認。RunPod base image に含まれていない場合
-  # rustup で導入する。memory `project_runpod_5_traps` の trap には未記録。
-  if ! command -v cargo >/dev/null 2>&1; then
-    echo "[onstart] cargo not found — installing rust toolchain via rustup"
-    if ! curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal 2>&1 | tail -10; then
-      echo "[onstart] rustup install FAILED" >&2
-      mark "45_build_rust_sim_failed"
-      exit 1
-    fi
-    # rustup の env script を source して PATH を反映。
-    if [ -f "$HOME/.cargo/env" ]; then
-      # shellcheck disable=SC1091
-      source "$HOME/.cargo/env"
-    fi
-  fi
-  echo "[onstart] cargo $(cargo --version 2>&1 | head -1)"
-  RUST_BUILD_START=$(date +%s)
-  # maturin develop は VIRTUAL_ENV を読んで install 先を決める。
-  # bot/.venv は cwd/bot/.venv にあるので絶対 path で明示 export する。
-  BOT_VENV_ABS="$(pwd)/bot/.venv"
-  if [ ! -d "${BOT_VENV_ABS}" ]; then
-    echo "[onstart] build_rust_sim: bot/.venv missing at ${BOT_VENV_ABS}" >&2
-    mark "45_build_rust_sim_failed"
-    exit 1
-  fi
-  if ! ( cd simulator/rust && VIRTUAL_ENV="${BOT_VENV_ABS}" "${BOT_VENV_ABS}/bin/maturin" develop --release ) 2>&1 | tail -30; then
-    echo "[onstart] build_rust_sim FAILED — orbit_wars_rust の build に失敗" >&2
-    mark "45_build_rust_sim_failed"
-    exit 1
-  fi
-  RUST_BUILD_ELAPSED=$(( $(date +%s) - RUST_BUILD_START ))
-  echo "[onstart] build_rust_sim ok (elapsed=${RUST_BUILD_ELAPSED}s)"
-  if ! "${PY_BIN}" -c "import sys; sys.path.insert(0, 'simulator/rust/python'); import orbit_wars_rust; print('orbit_wars_rust import OK')" 2>&1; then
-    echo "[onstart] build_rust_sim verify FAILED" >&2
-    mark "45_build_rust_sim_verify_failed"
-    exit 1
-  fi
-fi
 
 echo "[onstart] step=dvc_pull cwd=$(pwd) case=<CASE> family=<CASE_FAMILY>"
 # case0 は RunPod 基盤の E2E smoke 専用なので、dvc pull 経路の正常性検証だけ
@@ -402,7 +322,7 @@ fi
 
 mark "50_dvc_pull_done"
 echo "[onstart] step=mkdir_run"
-# 絶対 path で固定: train.py は ORBIT_WARS_RUN_DIR を Path.resolve() するので
+# 絶対 path で固定: train.py は PTCG_RUN_DIR を Path.resolve() するので
 # 相対 path だと cwd (uv run --directory bot) 基準になり bot/data/... に
 # ずれる。後段の dvc add / S3 upload とも整合させるため絶対 path で持つ。
 RUN_DIR_ABS="$(pwd)/data/output/models/<CASE_FAMILY>/<CASE_SUBDIR>/runs/<RUN_ID>"
@@ -429,12 +349,11 @@ if [ "<CASE_FAMILY>" != "reinforce" ]; then
 fi
 
 # CUDA12 jax plugin for GPU bench cases. Run AFTER dvc pull because
-# `uv sync` is declarative — a `--group cuda` sync (even combined
-# with `--group env`) prunes the `dvc[s3]` extra's transitive
-# `s3fs` from the venv, breaking subsequent dvc operations. By
-# deferring cuda install to after dvc pull, base+env state stays
-# intact during dvc, and the train process gets a venv with both
-# the rust simulator (env group) and cuda12 plugin (cuda group).
+# `uv sync` is declarative — a `--group cuda` sync prunes the
+# `dvc[s3]` extra's transitive `s3fs` from the venv, breaking
+# subsequent dvc operations. By deferring cuda install to after dvc
+# pull, base state stays intact during dvc, and the train process
+# gets a venv with the cuda12 plugin (cuda group).
 # Pod 20260520-110209 hit `ERROR: URL 's3://' is supported but
 # requires these missing dependencies: ['s3fs']` when cuda sync
 # ran before dvc.
@@ -444,18 +363,18 @@ case "<CASE>" in
     # fallback して iter ごと 13-15 min (期待 70s) になり、watch が GONE
     # 判定で pod を終了させてしまう (run 20260525-1[34]xxxx__44a057e で観測)。
     # case2_kaggle_jax_train や case1_jax_train もここで cuda group を入れる。
-    echo "[onstart] step=install_cuda_jax (case=<CASE>): uv sync --group env --group cuda"
+    echo "[onstart] step=install_cuda_jax (case=<CASE>): uv sync --group cuda"
     if ! check_and_reset_broken_venv; then
       mark "47_install_cuda_jax_failed"
       exit 1
     fi
     UV_CUDA_LOG="/tmp/uv_cuda_sync.log"
-    if ! ( cd bot && uv sync --no-dev --group env --group cuda --frozen ) >"${UV_CUDA_LOG}" 2>&1; then
+    if ! ( cd bot && uv sync --no-dev --group cuda --frozen ) >"${UV_CUDA_LOG}" 2>&1; then
       echo "[onstart] install_cuda_jax FAILED — uv sync log tail:" >&2
       tail -30 "${UV_CUDA_LOG}" >&2 || true
       if command -v aws >/dev/null 2>&1; then
         aws s3 cp "${UV_CUDA_LOG}" \
-          "s3://orbit-wars-dvc-286854171013/remote/runpod_artifacts/<RUN_ID>/uv_cuda_sync.log" \
+          "s3://ptcg-dvc-286854171013/remote/runpod_artifacts/<RUN_ID>/uv_cuda_sync.log" \
           2>&1 | head -3 || true
       fi
       mark "47_install_cuda_jax_failed"

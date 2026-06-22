@@ -14,7 +14,7 @@
 #   - <commit-sha> tag を併存させて roll back 可能にする
 set -euo pipefail
 
-PROFILE="${AWS_PROFILE:-orbit-wars}"
+PROFILE="${AWS_PROFILE:-ptcg}"
 TAG="latest"
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -47,7 +47,7 @@ aws ecr-public get-login-password --region us-east-1 --profile "${PROFILE}" \
 echo "[runtime] step=prepare_dvc_secret"
 # DVC が image build 時に S3 から fetch するための credentials を BuildKit
 # secret に渡す. Terraform 管理下の dvc_user (S3 RW) を使う.
-DVC_PROFILE="${ORBIT_WARS_DVC_PROFILE:-orbit-wars}"
+DVC_PROFILE="${PTCG_DVC_PROFILE:-ptcg}"
 DVC_CRED_FILE="$(mktemp)"
 trap 'rm -f "$DVC_CRED_FILE"' EXIT
 {

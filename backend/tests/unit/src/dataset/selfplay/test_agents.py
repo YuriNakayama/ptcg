@@ -16,16 +16,6 @@ def test_list_agents_returns_registered_names() -> None:
     assert "random" in names
 
 
-def test_resolve_case0_returns_callable() -> None:
-    resolved = agents.resolve("case0")
-    assert callable(resolved)
-
-
-def test_resolve_baseline_returns_callable() -> None:
-    resolved = agents.resolve("baseline_v1")
-    assert callable(resolved)
-
-
 def test_resolve_random_returns_string() -> None:
     assert agents.resolve("random") == "random"
 

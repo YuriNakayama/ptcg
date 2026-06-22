@@ -18,14 +18,14 @@ from gpu.kaggle.dataset.metadata import (
 def test_write_dataset_metadata_minimal(tmp_path: Path) -> None:
     out = write_dataset_metadata(
         tmp_path,
-        slug="yuri/orbit-wars-bot",
-        title="Orbit Wars bot snapshot",
+        slug="yuri/ptcg-bot",
+        title="PTCG bot snapshot",
         commit_sha="abc1234deadbeef",
     )
     assert out == tmp_path / DATASET_METADATA_FILENAME
     data = json.loads(out.read_text(encoding="utf-8"))
-    assert data["id"] == "yuri/orbit-wars-bot"
-    assert data["title"] == "Orbit Wars bot snapshot"
+    assert data["id"] == "yuri/ptcg-bot"
+    assert data["title"] == "PTCG bot snapshot"
     assert data["isPrivate"] is True
     assert data["licenses"] == [{"name": "Apache-2.0"}]
     assert "commit=abc1234" in data["keywords"]

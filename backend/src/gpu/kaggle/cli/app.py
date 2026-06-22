@@ -101,7 +101,7 @@ dataset_app = typer.Typer(
 app.add_typer(dataset_app, name="dataset")
 
 DEFAULT_CASE = "case1"
-DEFAULT_DATASET_NAME = "orbit-wars-bot"
+DEFAULT_DATASET_NAME = "ptcg-bot"
 DEFAULT_ACCELERATOR = "gpu-t4x2"
 DEFAULT_POLL_INTERVAL = 60.0
 DEFAULT_POLL_TIMEOUT = 36000.0
@@ -227,7 +227,7 @@ def dataset_push(
     write_dataset_metadata(
         work_dir,
         slug=slug,
-        title=f"Orbit Wars bot snapshot ({commit_sha[:7]})",
+        title=f"PTCG bot snapshot ({commit_sha[:7]})",
         commit_sha=commit_sha,
     )
     api = build_api()
@@ -326,7 +326,7 @@ def train(
         write_dataset_metadata(
             work_dir,
             slug=dataset_slug_str,
-            title=f"Orbit Wars bot snapshot ({commit_sha[:7]})",
+            title=f"PTCG bot snapshot ({commit_sha[:7]})",
             commit_sha=commit_sha,
         )
         api = build_api()
@@ -714,12 +714,12 @@ def cost_report_cmd(
 
 
 def _build_s3_client() -> Any:
-    """boto3 S3 client を作成。AWS_PROFILE=orbit-wars を尊重。"""
+    """boto3 S3 client を作成。AWS_PROFILE=ptcg を尊重。"""
     import os as _os
 
     import boto3
 
-    profile = _os.environ.get("AWS_PROFILE", "orbit-wars")
+    profile = _os.environ.get("AWS_PROFILE", "ptcg")
     try:
         session = boto3.Session(profile_name=profile)
         return session.client("s3")
@@ -786,7 +786,7 @@ def dev_cmd(
         write_dataset_metadata(
             work_dir,
             slug=dataset_slug_str,
-            title=f"Orbit Wars bot snapshot ({commit_sha[:7]})",
+            title=f"PTCG bot snapshot ({commit_sha[:7]})",
             commit_sha=commit_sha,
         )
         api = build_api()
@@ -800,7 +800,7 @@ def dev_cmd(
         dataset_version = result.version_notes
 
     ts_part = run_id.split("__")[0]
-    kernel_basename = f"orbit-wars-dev-{case}-{ts_part}-{commit_sha[:7]}"
+    kernel_basename = f"ptcg-dev-{case}-{ts_part}-{commit_sha[:7]}"
     kernel_basename = "".join(
         c if c.isalnum() or c == "-" else "-" for c in kernel_basename
     ).lower()[:50]
@@ -892,7 +892,7 @@ def exec_cmd(
     cwd: str | None = typer.Option(
         None,
         "--cwd",
-        help="working dir on kernel side (default: /tmp/orbit-wars-repo/bot)",
+        help="working dir on kernel side (default: /tmp/ptcg-repo/bot)",
     ),
     timeout: float = typer.Option(300.0, "--timeout", help="per-cmd timeout (sec)"),
     await_timeout: float = typer.Option(
@@ -914,7 +914,7 @@ def exec_cmd(
     s3 = _build_s3_client()
     cmd = Command(
         argv=list(argv),
-        cwd=cwd or "/tmp/orbit-wars-repo/bot",
+        cwd=cwd or "/tmp/ptcg-repo/bot",
         timeout=timeout,
     )
     console.print(_prefix(f"submitting argv={argv} cwd={cmd.cwd}"))
@@ -964,7 +964,7 @@ def sync_cmd(
         ..., "--file", help="local file(s) to upload (relative to repo root)"
     ),
     remote_root: str = typer.Option(
-        "/tmp/orbit-wars-repo",
+        "/tmp/ptcg-repo",
         "--remote-root",
         help="kernel-side root that staged files will be copied into",
     ),
