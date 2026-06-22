@@ -71,14 +71,9 @@ A player wins by (a) taking all **6 prize cards**, (b) **knocking out the oppone
 
 | Rule file | Auto-loaded for | When to read manually |
 |-----------|----------------|----------------------|
-| `.claude/rules/python.md` | `**/*.py`, `**/*.ipynb` | Python language general rules |
-| `.claude/rules/backend/pipeline.md` | `backend/pipeline/**` | Case directory layout, experiment discipline, long-running training, evaluation |
 | `.claude/rules/backend/submit.md` | `backend/src/submit/**`, `dev/submit` | Kaggle submit structure (main.py entrypoint, deck.csv, relative imports, .submitignore, dry-run) |
-| `.claude/rules/backend/tests.md` | `backend/tests/**` | Pytest conventions |
-| `.claude/rules/infra.md` | `infra/**` | Terraform / cloud infrastructure (AWS, etc.) |
 | `.claude/rules/data.md` | `data/**` | data/ 4-layer structure (lake/processed/mart/output), DVC management, worktree symlink rules |
 | `.claude/rules/command.md` | `dev/**` | Command catalog (`dev/*`, DVC, Vast.ai, Kaggle submission policy). Read on demand when running commands |
-| `.claude/rules/docs.md` | `docs/**` | Documentation layout (docs/{competition,experiment,plans}) and naming rule |
 | `.claude/rules/security.md` | Always loaded | Commits, secrets, CI/CD |
 
 ## Response Language And Interface
