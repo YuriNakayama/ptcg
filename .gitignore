@@ -84,16 +84,18 @@ tfplan.out
 
 # data — actual contents are DVC-managed; only stubs / docs land in git.
 # Includes data/output/ (Vast.ai run outputs; see data/output/README.md).
-# `/data` (worktree symlink to main repo's data/) is also untracked.
-/data
+# Ignore everything under data/, then re-include directories and stub files.
+# NOTE: directories MUST be re-included (!/data/ and !/data/**/) BEFORE the
+# file negations below — git cannot un-ignore a file inside an ignored dir.
 /data/**
+!/data/
 !/data/**/
+# Re-include stub files only: *.dvc / *.md / .gitkeep / .gitignore
+# (DVC tracking files, docs, empty-dir placeholders, DVC auto-generated ignores)
 !/data/**/*.dvc
-!/data/**/.gitignore
 !/data/**/*.md
 !/data/**/.gitkeep
-# .dvc ディレクトリの自動生成 .gitignore も拾えるようにする
-!/data/.gitignore
+!/data/**/.gitignore
 
 # DVC
 /.dvc/tmp
