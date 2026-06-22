@@ -12,7 +12,7 @@ from dataset.selfplay import agents
 def test_list_agents_returns_registered_names() -> None:
     names = agents.list_agents()
     assert "baseline_v1" in names
-    assert "case0" in names
+    assert "case1" in names
     assert "random" in names
 
 

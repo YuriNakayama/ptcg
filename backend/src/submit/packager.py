@@ -28,6 +28,7 @@ DEFAULT_INCLUDE_PATTERNS: tuple[str, ...] = (
     "*.yaml",
     "*.yml",
     "*.txt",
+    "*.csv",
 )
 
 EXCLUDE_DIR_NAMES: frozenset[str] = frozenset(

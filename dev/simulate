@@ -1,0 +1,33 @@
+#!/bin/bash
+# Run cabt matches between case agents inside the linux/amd64 container.
+#
+# The native cg engine is Linux x86-64 only, so matches cannot run on macOS
+# directly. This wrapper builds the image once, then runs `python -m simulate`
+# in a container with the repo mounted at /work (so edits to pipeline/ are
+# picked up without rebuilding).
+#
+# Usage:
+#   dev/simulate match rulebase/case1 rulebase/case2 -n 10
+#   dev/simulate roundrobin case1 case2 case3 case4 case5 -n 20
+#   dev/simulate --help
+#
+# Rebuild the image (after changing pyproject.toml / uv.lock):
+#   FORCE_BUILD=1 dev/simulate --help
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+IMAGE="ptcg-simulate"
+DOCKERFILE="infra/docker/simulate.Dockerfile"
+
+cd "$ROOT_DIR"
+
+if [ "${FORCE_BUILD:-}" = "1" ] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  echo "[simulate] building $IMAGE (linux/amd64)..." >&2
+  docker build --platform=linux/amd64 -t "$IMAGE" -f "$DOCKERFILE" .
+fi
+
+exec docker run --rm --platform=linux/amd64 \
+  -v "$ROOT_DIR:/work" \
+  -w /work/backend \
+  "$IMAGE" \
+  python -m simulate "$@"
