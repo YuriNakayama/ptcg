@@ -112,6 +112,9 @@ kaggle.json
 # claude code scheduled tasks (local runtime state)
 .claude/scheduled_tasks.lock
 
+# claude code agent worktrees (per-agent runtime repo copies; never commit)
+.claude/worktrees/
+
 # skill-creator workspaces (per-skill eval outputs / benchmarks; reproducible)
 .claude/skills/*-workspace/
 
