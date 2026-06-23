@@ -2,17 +2,22 @@
 # Kaggle Orbit Wars リーダーボード上位チームのエピソードを取得し DVC にコミット。
 #
 # `data/lake/kaggle_episodes/matches.dvc` を最新の S3 cache と同期させ、Phase 1
-# (plan) → Phase 2 (fetch) を実行する。途中で SIGTERM / SIGINT / 例外が発生
-# しても、scrape-fetch の finalize-cmd によりそれまでに永続化した分が
-# `dvc commit && dvc push` されるよう保証する。
+# (plan) → Phase 2 (fetch) を実行する。fetch は --checkpoint-interval-sec 秒
+# (既定 600s = 10分) ごと、または --checkpoint-every 件ごとに DVC commit+push を
+# 行うため、途中で SIGTERM / SIGINT / 例外が発生しても直近の checkpoint までは
+# 永続化される。さらに finalize-cmd で「それまでに取得した対戦データの dvc push」
+# と「実行ログ (--log-file) の S3 アップロード」を必ず実行する。
 #
 # Usage:
-#   dev/scrape-kaggle [--top N] [--limit-per-team K] [--rate N] [--workers W]
-#                     [--no-push] [-- <python args>]
+#   dev/scrape [--top N] [--modes 1v1,ffa4] [--limit-per-team K] [--workers W]
+#              [--rate N] [--rate-window SEC] [--checkpoint-every N]
+#              [--checkpoint-interval-sec SEC] [--include-failed] [--no-push]
 #
 # 環境変数:
 #   KAGGLE_USERNAME / KAGGLE_KEY
-#   AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (DVC remote 用、`bot/.env` 参照可)
+#   AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (DVC remote 用、`backend/.env` 参照可)
+#   SCRAPE_* (各オプションの既定値を上書き)
+#   SCRAPE_LOG_BUCKET (実行ログの S3 バケット、既定 ptcg-dvc-286854171013)
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,8 +30,11 @@ WORKERS="${SCRAPE_WORKERS:-6}"
 RATE_CAPACITY="${SCRAPE_RATE_CAPACITY:-45}"
 RATE_WINDOW="${SCRAPE_RATE_WINDOW:-60}"
 CHECKPOINT_EVERY="${SCRAPE_CHECKPOINT_EVERY:-1000}"
+CHECKPOINT_INTERVAL_SEC="${SCRAPE_CHECKPOINT_INTERVAL_SEC:-600}"
+INCLUDE_FAILED="${SCRAPE_INCLUDE_FAILED:-0}"
 SKIP_PUSH="${SCRAPE_SKIP_PUSH:-0}"
 PLAN_PATH="${SCRAPE_PLAN_PATH:-/tmp/scrape_plan.json}"
+LOG_BUCKET="${SCRAPE_LOG_BUCKET:-ptcg-dvc-286854171013}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -37,15 +45,23 @@ while [[ $# -gt 0 ]]; do
     --rate) RATE_CAPACITY="$2"; shift 2 ;;
     --rate-window) RATE_WINDOW="$2"; shift 2 ;;
     --checkpoint-every) CHECKPOINT_EVERY="$2"; shift 2 ;;
+    --checkpoint-interval-sec) CHECKPOINT_INTERVAL_SEC="$2"; shift 2 ;;
+    --include-failed) INCLUDE_FAILED=1; shift ;;
     --no-push) SKIP_PUSH=1; shift ;;
-    --) shift; break ;;
     *) echo "Unknown arg: $1" >&2; exit 1 ;;
   esac
 done
 
-UV_RUN="uv run --project bot"
+UV_RUN="uv run --directory backend"
 
-# 1. 既存データを S3 から pull (skipped_existing を構築)
+# 実行ログ: data/output/scrape/<run-stamp>.log に tee し、finalize で S3 へ put。
+# run-stamp は GitHub Actions の run_id があればそれを、無ければ epoch 秒を使う。
+RUN_STAMP="${GITHUB_RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)}"
+LOG_DIR="${ROOT_DIR}/data/output/scrape"
+LOG_FILE="${LOG_DIR}/scrape_${RUN_STAMP}.log"
+mkdir -p "${LOG_DIR}"
+
+# 1. 既存データを S3 から pull (skipped_existing を構築し差分取得を可能にする)
 echo "== Step 1: dvc pull existing matches =="
 $UV_RUN dvc pull data/lake/kaggle_episodes/matches.dvc
 
@@ -59,21 +75,30 @@ plan_args=(
 if [ "${LIMIT_PER_TEAM}" -gt 0 ]; then
   plan_args+=(--limit-per-team "${LIMIT_PER_TEAM}")
 fi
+if [ "${INCLUDE_FAILED}" -eq 1 ]; then
+  plan_args+=(--include-failed)
+fi
 $UV_RUN python -m dataset kaggle scrape-plan "${plan_args[@]}"
 
-# 3. finalize/checkpoint command (DVC commit + push)
+# 3. checkpoint / finalize command:
+#    - DVC commit + push でそれまでに永続化した対戦データを S3 へ
+#    - finalize 時のみ、実行ログ自身も scrape_logs/ prefix へ put (要件6)
 DVC_CMD="$UV_RUN dvc commit -f --no-relink data/lake/kaggle_episodes/matches.dvc"
 if [ "${SKIP_PUSH}" -ne 1 ]; then
   DVC_CMD="${DVC_CMD} && $UV_RUN dvc push"
 fi
+LOG_PUT_CMD="aws s3 cp \"\$SCRAPE_LOG_FILE\" \"s3://${LOG_BUCKET}/scrape_logs/scrape_${RUN_STAMP}.log\" || true"
+FINALIZE_CMD="${DVC_CMD}; ${LOG_PUT_CMD}"
 
 # 4. Phase 2: fetch with periodic checkpoint + finalize on exit
-echo "== Step 3: fetch phase (checkpoint every ${CHECKPOINT_EVERY}, finalize on exit) =="
+echo "== Step 3: fetch phase (checkpoint every ${CHECKPOINT_EVERY} or ${CHECKPOINT_INTERVAL_SEC}s, finalize on exit) =="
 $UV_RUN python -m dataset kaggle scrape-fetch \
   --plan-in "${PLAN_PATH}" \
   --workers "${WORKERS}" \
   --rate-capacity "${RATE_CAPACITY}" \
   --rate-window "${RATE_WINDOW}" \
   --checkpoint-every "${CHECKPOINT_EVERY}" \
+  --checkpoint-interval-sec "${CHECKPOINT_INTERVAL_SEC}" \
   --checkpoint-cmd "${DVC_CMD}" \
-  --finalize-cmd "${DVC_CMD}"
+  --finalize-cmd "${FINALIZE_CMD}" \
+  --log-file "${LOG_FILE}"

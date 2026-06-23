@@ -24,6 +24,19 @@ AWS_PROFILE=ptcg aws configure set aws_secret_access_key "$(terraform output -ra
 dvc remote modify s3 url "s3://$(terraform output -raw dvc_bucket_name)/remote"
 ```
 
+## GitHub Actions OIDC (CI からの DVC push)
+
+`module.github_actions_oidc` が払い出す IAM ロールを GitHub Actions が OIDC で
+assume する。`scrape-kaggle.yml` はこのロールで DVC remote (`remote/*`) と実行ログ
+(`scrape_logs/*`) に `s3:PutObject` する (`scrape_write` ポリシー)。apply 後、ロール
+ARN をリポジトリの secret に登録する:
+
+```bash
+gh secret set AWS_ROLE_ARN --body "$(terraform output -raw github_actions_role_arn)"
+```
+
+`KAGGLE_USERNAME` / `KAGGLE_KEY` も同様に secret 登録が必要 (`submit.yml` と共用)。
+
 ## State 管理
 
 初回は **local state** で bootstrap する (`versions.tf` に backend ブロック無し)。

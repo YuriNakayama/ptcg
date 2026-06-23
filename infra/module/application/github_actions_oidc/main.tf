@@ -143,3 +143,33 @@ resource "aws_iam_role_policy" "dvc_read" {
   role   = aws_iam_role.github_actions.id
   policy = data.aws_iam_policy_document.dvc_read.json
 }
+
+# Write access for the Kaggle episode scraper workflow (scrape-kaggle.yml).
+# `dev/scrape` runs `dvc push`, so the OIDC role needs PutObject on the
+# append-only `remote/*` DVC area, plus PutObject on a separate `scrape_logs/*`
+# prefix where the scraper persists its run log (so a failed run's log survives
+# even when the GitHub Actions job is cancelled / times out).
+data "aws_iam_policy_document" "scrape_write" {
+  statement {
+    sid       = "PutDvcObjects"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${var.dvc_bucket_arn}/remote/*"]
+  }
+
+  statement {
+    sid    = "PutGetScrapeLogs"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+    ]
+    resources = ["${var.dvc_bucket_arn}/scrape_logs/*"]
+  }
+}
+
+resource "aws_iam_role_policy" "scrape_write" {
+  name   = "scrape-write"
+  role   = aws_iam_role.github_actions.id
+  policy = data.aws_iam_policy_document.scrape_write.json
+}

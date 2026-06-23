@@ -15,6 +15,7 @@ dev/format            # Code formatting (ruff)
 dev/lint              # Static analysis (ruff + mypy)
 dev/test-bot          # CI (format check → lint → type check → pytest)
 dev/create-worktree   # Create git worktree with .env copy
+dev/scrape            # Scrape Kaggle leaderboard episodes → DVC (diff fetch + checkpoint)
 dev/dvc               # DVC operations (setup / pull / repro / push / dag / add)
 dev/vast              # Vast.ai GPU pod control (train / pull / promote / cost-report / volume)
 dev/runpod            # RunPod GPU pod control (train / pull / promote / cost-report / volume)
@@ -40,6 +41,29 @@ dev/dvc <subcommand> [args...]      # Pass-through to `dvc <subcommand>`
 `data/lake/selfplay/matches/` (selfplay runner output) and `data/lake/kaggle_episodes/matches/` (Kaggle scraper output) are tracked at the directory level via `dev/dvc add`. When the selfplay run produces new history, either pass `--dvc-add` to update automatically, or run `dev/dvc add data/lake/selfplay/matches` → `git add *.dvc` → `dev/dvc push` manually.
 
 **Concurrent execution across multiple worktrees is discouraged**: the DVC cache at `/Users/user/project/ptcg/.dvc/cache` is shared between worktrees, so simultaneously running `dev/dvc repro` / `dev/dvc pull` / `dev/dvc add` may cause lock contention.
+
+## Kaggle Episode Scraping
+
+`dev/scrape` fetches the battle history (episodes + per-player metadata: submission / team / rank / rating / timestamps) of the top-N leaderboard teams and persists it to `data/lake/kaggle_episodes/matches/` via DVC. It runs `dvc pull` → plan (Phase 1) → fetch (Phase 2), diff-fetching only episodes not already in the parquet index.
+
+```bash
+dev/scrape                               # top 120, 1v1+ffa4, all episodes
+dev/scrape --top 20 --limit-per-team 10  # narrow the range
+dev/scrape --modes 1v1 --workers 8       # 1v1 only, 8 fetch workers
+dev/scrape --no-push                      # local DVC commit only (skip S3 push)
+```
+
+Failure-tolerant by design (long full scrapes may exceed an hour):
+
+- **Periodic checkpoint** — `dvc commit && dvc push` fires every `--checkpoint-interval-sec` seconds (default 600s = 10min) OR every `--checkpoint-every` episodes (default 1000), so a crash loses at most ~10 minutes of work.
+- **Finalize on exit** — on success / failure / SIGTERM / Ctrl-C, the `finally` block pushes whatever was persisted and uploads the run log to `s3://<dvc-bucket>/scrape_logs/`.
+- **Run log** — tee'd to `data/output/scrape/scrape_<run>.log` (`--log-file`); recoverable even when the run dies.
+
+Requires `KAGGLE_USERNAME` / `KAGGLE_KEY` and AWS creds for the DVC remote (`backend/.env` or env). Like other DVC writers, avoid running it concurrently across worktrees (shared cache lock).
+
+### GitHub Actions (`.github/workflows/scrape-kaggle.yml`)
+
+The same scrape runs in CI both **on a daily cron (`0 2 * * *` UTC)** and **manually via `workflow_dispatch`** (inputs: `top` / `modes` / `limit_per_team` / `workers`). CI authenticates to AWS by assuming the OIDC role in `secrets.AWS_ROLE_ARN` (the existing `${prefix}-github-actions` role, granted DVC + `scrape_logs/*` write by `module.github_actions_oidc`). The run log is uploaded as a 30-day artifact (`if: always()`) in addition to S3.
 
 ## Vast.ai GPU Training
 

@@ -1,0 +1,94 @@
+name: Scrape Kaggle Episodes
+
+# Kaggle リーダーボード上位チームの対戦履歴 (episodes + メタデータ) を差分取得し、
+# DVC remote (S3) へ永続化する。手動 (workflow_dispatch) と 1 日 1 回の cron で起動。
+#
+# 途中失敗時も、scrape-fetch の periodic checkpoint と finalize-cmd により
+# それまでに取得した分が DVC push され、実行ログは S3 + artifact に残る。
+
+on:
+  workflow_dispatch:
+    inputs:
+      top:
+        description: "リーダーボード上位 N チーム"
+        required: false
+        type: string
+        default: "120"
+      modes:
+        description: "取得 mode (カンマ区切り: 1v1,ffa4)"
+        required: false
+        type: string
+        default: "1v1,ffa4"
+      limit_per_team:
+        description: "1 チームあたり最大 episode 数 (0=全件)"
+        required: false
+        type: string
+        default: "0"
+      workers:
+        description: "replay 取得の並列 worker 数"
+        required: false
+        type: string
+        default: "6"
+  schedule:
+    # 毎日 02:00 UTC (= 11:00 JST)。差分取得なので日次で十分。
+    - cron: "0 2 * * *"
+
+# OIDC で AWS ロールを assume するため id-token: write が必須。
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  # DVC cache / remote への同時書き込みを避けるため直列化する。
+  group: scrape-kaggle
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+      # cron 起動時は inputs が空になるため既定値を補完する。
+      SCRAPE_TOP: ${{ inputs.top || '120' }}
+      SCRAPE_MODES: ${{ inputs.modes || '1v1,ffa4' }}
+      SCRAPE_LIMIT_PER_TEAM: ${{ inputs.limit_per_team || '0' }}
+      SCRAPE_WORKERS: ${{ inputs.workers || '6' }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ap-northeast-1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Verify competition access
+        run: uv run kaggle competitions list --group entered
+
+      - name: Scrape episodes (diff fetch + periodic DVC checkpoint)
+        # dev/scrape は repo root 基準で動くため一段上がってから実行する。
+        working-directory: .
+        run: dev/scrape
+
+      - name: Upload scrape log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrape-kaggle-log-${{ github.run_id }}
+          path: backend/data/output/scrape/
+          if-no-files-found: ignore
+          retention-days: 30

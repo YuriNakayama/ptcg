@@ -25,28 +25,58 @@ from dataset.kaggle import scraper
 from dataset.kaggle.rate_limit import TokenBucket
 from dataset.kaggle.types import ScrapeSpec
 from dataset.storage import loader
-from utils.repo_root import absolute_under_repo
 
 
-def _configure_logging() -> None:
-    """root logger に stdout 向け INFO ハンドラを 1 度だけ設定する。
+def _find_repo_root(start: Path) -> Path:
+    """`start` の親を遡り `backend/`(or `bot/`) と `.git` のある dir を返す。"""
+    here = start.resolve()
+    for candidate in (here, *here.parents):
+        has_pkg = (candidate / "backend").is_dir() or (candidate / "bot").is_dir()
+        if has_pkg and (candidate / ".git").exists():
+            return candidate
+    raise RuntimeError(f"repo root not found from {start}")
 
-    すでに root logger に handler が付いている場合 (e.g. テスト環境) は触らない。
+
+def _absolute_under_repo(rel: str | Path, *, start: Path) -> Path:
+    """`rel` を repo root 基準の絶対パスに解決する (絶対パスはそのまま返す)。"""
+    p = Path(rel)
+    if p.is_absolute():
+        return p
+    return (_find_repo_root(start) / p).resolve()
+
+
+_LOG_FORMATTER = logging.Formatter(
+    fmt="%(asctime)s %(levelname)s %(name)s %(message)s",
+    datefmt="%Y-%m-%dT%H:%M:%S",
+)
+
+
+def _configure_logging(log_file: Path | None = None) -> None:
+    """root logger に stdout (と任意の log_file) 向け INFO ハンドラを設定する。
+
+    stdout handler は冪等に 1 度だけ付ける。`log_file` が指定された場合は、
+    失敗時 (例外 / SIGTERM) のログも回収できるよう実行ログをファイルへ tee
+    する FileHandler を追加する (要件: 失敗時までのログの永続化)。
     """
 
     root = logging.getLogger()
-    if root.handlers:
-        root.setLevel(min(root.level, logging.INFO))
+    if not any(isinstance(h, logging.StreamHandler) for h in root.handlers):
+        handler = logging.StreamHandler(stream=sys.stdout)
+        handler.setFormatter(_LOG_FORMATTER)
+        root.addHandler(handler)
+    root.setLevel(min(root.level, logging.INFO) if root.handlers else logging.INFO)
+    if log_file is None:
         return
-    handler = logging.StreamHandler(stream=sys.stdout)
-    handler.setFormatter(
-        logging.Formatter(
-            fmt="%(asctime)s %(levelname)s %(name)s %(message)s",
-            datefmt="%Y-%m-%dT%H:%M:%S",
-        )
-    )
-    root.addHandler(handler)
-    root.setLevel(logging.INFO)
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    if any(
+        isinstance(h, logging.FileHandler)
+        and Path(h.baseFilename) == log_file.resolve()
+        for h in root.handlers
+    ):
+        return
+    file_handler = logging.FileHandler(log_file, mode="a", encoding="utf-8")
+    file_handler.setFormatter(_LOG_FORMATTER)
+    root.addHandler(file_handler)
 
 
 app = typer.Typer(add_completion=False, help="PTCG dataset CLI.")
@@ -58,8 +88,8 @@ console = Console()
 # Anchor defaults to the repo root so `uv run --directory bot ...` does not
 # silently write to `bot/data/...`. CWD-relative overrides via `--data-root`
 # still work (typer keeps the user-supplied path unchanged).
-DEFAULT_DATA_ROOT = absolute_under_repo("data/lake/selfplay", start=Path(__file__))
-DEFAULT_KAGGLE_ROOT = absolute_under_repo(
+DEFAULT_DATA_ROOT = _absolute_under_repo("data/lake/selfplay", start=Path(__file__))
+DEFAULT_KAGGLE_ROOT = _absolute_under_repo(
     "data/lake/kaggle_episodes", start=Path(__file__)
 )
 
@@ -264,6 +294,13 @@ def kaggle_scrape_fetch(
         "--checkpoint-every",
         help="Run --checkpoint-cmd every N fetched episodes. 0 disables.",
     ),
+    checkpoint_interval_sec: float = typer.Option(
+        600.0,
+        "--checkpoint-interval-sec",
+        help="Run --checkpoint-cmd whenever this many seconds have elapsed "
+        "since the last checkpoint, regardless of fetch count. Guarantees "
+        "wall-clock persistence (default 600s = 10min). 0 disables.",
+    ),
     checkpoint_cmd: str = typer.Option(
         "",
         "--checkpoint-cmd",
@@ -277,12 +314,19 @@ def kaggle_scrape_fetch(
         help="Shell command run in finally block (success / failure / "
         "Ctrl-C / SIGTERM)。途中失敗時もそれまでに永続化した分を S3 へ "
         "push 等する用途。FINALIZE_OUTCOME env (success/failure/interrupted) "
-        "を受け取る。",
+        "と SCRAPE_LOG_FILE env (--log-file のパス) を受け取る。",
+    ),
+    log_file: Path | None = typer.Option(
+        None,
+        "--log-file",
+        help="Tee stdout の進捗 / エラーログをこのファイルへも書く。失敗時の "
+        "ログ永続化 (要件6) 用。--finalize-cmd には SCRAPE_LOG_FILE env で "
+        "渡るので S3 へ put できる。",
     ),
 ) -> None:
     """Phase 2 (fetch) のみ実行。plan-in が指す JSON から取得対象を読む。"""
 
-    _configure_logging()
+    _configure_logging(log_file=log_file)
     payload = json.loads(plan_in.read_text(encoding="utf-8"))
     plan_data = payload["plan"]
     spec_data = payload["spec"]
@@ -298,7 +342,7 @@ def kaggle_scrape_fetch(
     rate_limit = TokenBucket(capacity=rate_capacity, window_sec=rate_window)
 
     on_checkpoint: scraper.CheckpointCallback | None = None
-    if checkpoint_every > 0 and checkpoint_cmd:
+    if (checkpoint_every > 0 or checkpoint_interval_sec > 0) and checkpoint_cmd:
 
         def on_checkpoint(idx: int, total: int) -> None:
             console.print(
@@ -327,6 +371,7 @@ def kaggle_scrape_fetch(
             flush_every=flush_every,
             workers=workers,
             checkpoint_every=checkpoint_every,
+            checkpoint_interval_sec=checkpoint_interval_sec,
             on_checkpoint=on_checkpoint,
         )
         outcome = "success"
@@ -337,9 +382,15 @@ def kaggle_scrape_fetch(
         outcome = "interrupted"
         raise
     finally:
+        # 失敗時 (例外 / SIGTERM) でも直前までのログをファイルに確定させてから
+        # finalize で S3 へ push できるよう、全 handler を flush する。
+        for handler in logging.getLogger().handlers:
+            handler.flush()
         if finalize_cmd:
             console.print(f"[cyan]finalize ({outcome}): running: {finalize_cmd}[/cyan]")
             env = {**os.environ, "FINALIZE_OUTCOME": outcome}
+            if log_file is not None:
+                env["SCRAPE_LOG_FILE"] = str(log_file)
             try:
                 subprocess.run(finalize_cmd, check=False, shell=True, env=env)
             except Exception as exc:  # noqa: BLE001 — finalize must not mask original error

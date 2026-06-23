@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import logging
 import shutil
 import subprocess
 from pathlib import Path
@@ -282,6 +283,74 @@ def test_scrape_fetch_runs_finalize_cmd_on_failure(
     assert result.exit_code != 0  # propagated RuntimeError
     assert captured.get("cmd") == "echo persist"
     assert captured.get("outcome") == "failure"
+
+
+def _write_empty_plan(plan_file: Path, data_root: Path) -> None:
+    plan_file.write_text(
+        json.dumps(
+            {
+                "run_id": "rid",
+                "spec": {
+                    "top": 1,
+                    "modes": ["1v1"],
+                    "limit_per_team": None,
+                    "data_root": str(data_root),
+                    "include_failed": False,
+                },
+                "plan": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_scrape_fetch_log_file_is_written_and_passed_to_finalize(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """--log-file 指定時、ログが tee され finalize に SCRAPE_LOG_FILE が渡る。"""
+
+    plan_file = tmp_path / "plan.json"
+    _write_empty_plan(plan_file, tmp_path)
+    monkeypatch.setattr(
+        scraper, "fetch_with_plan", lambda *a, **k: _fake_result(run_id="rid")
+    )
+    captured: dict[str, object] = {}
+
+    def fake_subprocess_run(
+        cmd: str, *, check: bool, shell: bool, env: dict[str, str]
+    ) -> subprocess.CompletedProcess[bytes]:
+        captured["log_file_env"] = env.get("SCRAPE_LOG_FILE")
+        return subprocess.CompletedProcess(args=cmd, returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", fake_subprocess_run)
+
+    log_file = tmp_path / "logs" / "scrape.log"
+    runner = CliRunner()
+    result = runner.invoke(
+        cli.app,
+        [
+            "kaggle",
+            "scrape-fetch",
+            "--plan-in",
+            str(plan_file),
+            "--data-root",
+            str(tmp_path),
+            "--finalize-cmd",
+            "echo done",
+            "--log-file",
+            str(log_file),
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert log_file.exists()
+    assert captured.get("log_file_env") == str(log_file)
+
+    # FileHandler は root logger に残るため、後続テストへ漏れないよう撤去する。
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if isinstance(handler, logging.FileHandler):
+            handler.close()
+            root.removeHandler(handler)
 
 
 def test_scrape_dvc_add_skipped_when_no_records(
