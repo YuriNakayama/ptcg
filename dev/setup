@@ -6,11 +6,11 @@ ROOT_DIR="$(pwd)"
 
 echo "== セットアップ開始 =="
 
-# Bot (旧 backend) — Python 側の依存
-if [ -d "bot" ]; then
-  echo "[bot] 依存関係をインストール中..."
-  cd bot && uv sync --quiet && cd "$ROOT_DIR"
-  echo "[bot] 完了"
+# backend — Python 側の依存
+if [ -d "backend" ]; then
+  echo "[backend] 依存関係をインストール中..."
+  cd backend && uv sync --quiet && cd "$ROOT_DIR"
+  echo "[backend] 完了"
 fi
 
 echo "== セットアップ完了 =="

@@ -1,5 +1,5 @@
 #!/bin/bash
-# bot テスト（ci-bot.yml 相当）
+# backend テスト（ci.yml 相当）
 # format check → lint → type check → pytest
 set -euo pipefail
 
@@ -11,16 +11,16 @@ else
   RUFF_FORMAT=""
 fi
 
-cd "$ROOT_DIR/bot"
+cd "$ROOT_DIR/backend"
 
-echo "== bot: format check =="
+echo "== backend: format check =="
 uv run ruff format --check .
 
-echo "== bot: lint =="
+echo "== backend: lint =="
 uv run ruff check $RUFF_FORMAT .
 
-echo "== bot: type check =="
+echo "== backend: type check =="
 uv run mypy --config-file pyproject.toml .
 
-echo "== bot: test =="
+echo "== backend: test =="
 uv run pytest tests -m "not slow" "$@"
