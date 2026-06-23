@@ -7,6 +7,16 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 WORKTREE_BASE_REL=".claude/worktrees"
 
+# ---------------------------------------------------------------------------
+# 設定: cmux 連携。1 で有効。
+# cmux 内かつ Claude セッション内から実行した場合、ワークツリー作成後に
+# 新しい cmux pane を開き、現在の Claude セッションの履歴を引き継いだ
+# fork セッションを起動する（セッション名 = ブランチ名）。
+# cmux 外 / Claude 外で実行したときは自動でスキップする。
+# ---------------------------------------------------------------------------
+CMUX_FORK_CLAUDE=1
+CMUX_PANE_DIRECTION="right"   # 新 pane の分割方向 (left|right|up|down)
+
 if [ $# -lt 1 ]; then
   echo "Usage: dev/create-worktree <branch-name>"
   echo "Example: dev/create-worktree feature/add-login"
@@ -91,3 +101,56 @@ if [ ${#COPIED[@]} -gt 0 ]; then
     echo "    - $f"
   done
 fi
+
+# ---------------------------------------------------------------------------
+# cmux 連携: 新しい pane を開き、現在の Claude セッションを履歴ごと fork して
+# 起動する（セッション名 = ブランチ名）。
+# 必要条件がそろわない場合は静かにスキップ。
+# ---------------------------------------------------------------------------
+fork_claude_in_cmux_pane() {
+  [ "${CMUX_FORK_CLAUDE}" = "1" ] || return 0
+
+  # cmux 内で実行されているか / claude / 現在のセッションIDが取れるか
+  if [ -z "${CMUX_SURFACE_ID:-}" ] || ! command -v cmux >/dev/null 2>&1; then
+    echo "  (cmux 連携スキップ: cmux 外で実行されています)"
+    return 0
+  fi
+  if [ -z "${CLAUDE_CODE_SESSION_ID:-}" ]; then
+    echo "  (cmux 連携スキップ: 現在の Claude セッションIDが取得できません)"
+    return 0
+  fi
+  if ! command -v claude >/dev/null 2>&1; then
+    echo "  (cmux 連携スキップ: claude コマンドが見つかりません)"
+    return 0
+  fi
+
+  # 新しい pane を作成し、その surface ref を取得する。
+  # 出力例: "OK surface:6 pane:6 workspace:1"
+  local pane_out surface_ref
+  pane_out="$(cmux new-pane --direction "${CMUX_PANE_DIRECTION}" --focus true 2>&1)" || {
+    echo "  (cmux 連携スキップ: pane の作成に失敗: ${pane_out})"
+    return 0
+  }
+  surface_ref="$(printf '%s\n' "$pane_out" | grep -oE 'surface:[0-9]+' | head -1)"
+  if [ -z "$surface_ref" ]; then
+    echo "  (cmux 連携スキップ: surface ref を取得できません: ${pane_out})"
+    return 0
+  fi
+
+  # 新 pane で: ワークツリーへ cd → 現在のセッションを履歴ごと fork 起動。
+  #   --resume <id> --fork-session : 履歴を引き継ぎつつ新しいセッションIDで開始
+  #   -n <branch>                  : セッション名をブランチ名に設定
+  local cmd
+  printf -v cmd 'cd %q && claude --resume %q --fork-session -n %q\n' \
+    "$WORKTREE_PATH" "$CLAUDE_CODE_SESSION_ID" "$BRANCH_NAME"
+  cmux send --surface "$surface_ref" "$cmd" >/dev/null 2>&1 || {
+    echo "  (cmux 連携: コマンド送信に失敗しました)"
+    return 0
+  }
+
+  echo ""
+  echo "  cmux pane (${surface_ref}) で fork セッションを起動しました:"
+  echo "    セッション名: ${BRANCH_NAME}（履歴を引き継ぎ）"
+}
+
+fork_claude_in_cmux_pane
