@@ -1,8 +1,19 @@
 import os
-import sys
 from collections import defaultdict
+from typing import Any
 
-from cg.api import AreaType, CardType, EnergyType, Observation, SelectContext, OptionType, Card, Pokemon, all_card_data, to_observation_class
+from cg.api import (
+    AreaType,
+    Card,
+    CardType,
+    EnergyType,
+    Observation,
+    OptionType,
+    Pokemon,
+    SelectContext,
+    all_card_data,
+    to_observation_class,
+)
 
 """
 Mega Lucario ex Deck
@@ -22,7 +33,7 @@ for i in range(60):
 
 # Fetch card metadata database and create an ID-to-Card lookup table
 all_card = all_card_data()
-card_table = {c.cardId:c for c in all_card}
+card_table = {c.cardId: c for c in all_card}
 
 # Decklist
 Makuhita = 673  # ×2
@@ -57,7 +68,9 @@ pre_turn = 0
 ability_used = False
 
 
-def get_card(obs: Observation, area: AreaType, index: int, player_index: int) -> Pokemon | Card | None:
+def get_card(
+    obs: Observation, area: AreaType, index: int, player_index: int
+) -> Pokemon | Card | None:
     """Helper function to safely extract a Card or Pokemon object from specific zones."""
     ps = obs.current.players[player_index]
     match area:
@@ -79,6 +92,16 @@ def get_card(obs: Observation, area: AreaType, index: int, player_index: int) ->
             return obs.current.looking[index]
         case _:
             return None
+
+
+def require_card(
+    obs: Observation, area: AreaType, index: int, player_index: int
+) -> Pokemon | Card:
+    """Like get_card but narrows out None; legal engine options always resolve."""
+    card = get_card(obs, area, index, player_index)
+    if card is None:
+        raise ValueError(f"No card at area={area} index={index}")
+    return card
 
 
 def prize_count(pokemon: Pokemon) -> int:
@@ -104,7 +127,7 @@ def pokemon_score(pokemon: Pokemon) -> int:
         score += 250
     elif data.stage1:
         score += 130
-    
+
     id = pokemon.id
     # Noctowl, Fan Rotom, Archaludon ex, Meowth ex
     if id == 173 or id == 174 or id == 190 or id == 1071:
@@ -112,25 +135,25 @@ def pokemon_score(pokemon: Pokemon) -> int:
     if id == 112 and len(pokemon.energies) >= 1:  # Munkidori
         score += 300
     score += pokemon.hp
-    return score
+    return int(score)
 
 
-def agent(obs_dict: dict) -> list[int]:
+def agent(obs_dict: dict[str, Any]) -> list[int]:
     """Main Agent Function.
 
     Each element in the returned list must be >= 0 and < len(obs.select.option).
     The list length must be between obs.select.minCount and obs.select.maxCount (inclusive), with no duplicate elements.
-    
+
     Returns:
         list[int]: A list of option index.
     """
     obs = to_observation_class(obs_dict)
-    if obs.select == None:
+    if obs.select is None:
         # In the initial selection, the obs.select is None, and it is necessary to return the deck.
         # The deck is a list of 60 card IDs.
         # The deck must comply with the Pokémon Trading Card Game rules.
         return my_deck
-        
+
     state = obs.current
     select = obs.select
     context = select.context
@@ -146,15 +169,21 @@ def agent(obs_dict: dict) -> list[int]:
         pre_turn = state.turn
         plan = AttackPlan()
         ability_used = False
-            
-    field_counts = defaultdict(int)  # Number of cards per card ID on the Bench and in the Active Spot
-    hand_counts = defaultdict(int)  # Number of cards per card ID in hand
-    discard_counts = defaultdict(int)  # Number of cards per card ID in discard pile
+
+    field_counts: defaultdict[int, int] = defaultdict(
+        int
+    )  # Number of cards per card ID on the Bench and in the Active Spot
+    hand_counts: defaultdict[int, int] = defaultdict(
+        int
+    )  # Number of cards per card ID in hand
+    discard_counts: defaultdict[int, int] = defaultdict(
+        int
+    )  # Number of cards per card ID in discard pile
 
     attacker1 = False
     attacker2 = False
     for card in my_state.active + my_state.bench:
-        if card == None:
+        if card is None:
             continue
         field_counts[card.id] += 1
         if card.id == Makuhita or card.id == Hariyama:
@@ -173,7 +202,7 @@ def agent(obs_dict: dict) -> list[int]:
     stadium_id = 0
     for card in state.stadium:
         stadium_id = card.id
-            
+
     can_attack = False
     if context == SelectContext.MAIN:
         can_switch = False
@@ -181,13 +210,13 @@ def agent(obs_dict: dict) -> list[int]:
         can_use_mega_brave = False
         for o in select.option:
             if o.type == OptionType.PLAY:
-                card = get_card(obs, AreaType.HAND, o.index, my_index)
+                card = require_card(obs, AreaType.HAND, o.index, my_index)
                 if card.id == Switch:
                     can_switch = True
                 elif card.id == Boss_Orders:
                     can_op_switch = True
             elif o.type == OptionType.EVOLVE:
-                card = get_card(obs, AreaType.HAND, o.index, my_index)
+                card = require_card(obs, AreaType.HAND, o.index, my_index)
                 if card.id == Hariyama:
                     can_op_switch = True
             elif o.type == OptionType.RETREAT:
@@ -196,7 +225,7 @@ def agent(obs_dict: dict) -> list[int]:
                 can_attack = True
                 if o.attackId == 983:  # Mega Brave
                     can_use_mega_brave = True
-        
+
         my_cards = [my_state.active[0]]
         for pokemon in my_state.bench:
             my_cards.append(pokemon)
@@ -217,7 +246,9 @@ def agent(obs_dict: dict) -> list[int]:
                         if a == 0:
                             energy_required = 1
                             base_damage = 130
-                            base_score += 60 * min(3, discard_counts[Basic_Fighting_Energy])
+                            base_score += 60 * min(
+                                3, discard_counts[Basic_Fighting_Energy]
+                            )
                         else:
                             energy_required = 2
                             base_damage = 270
@@ -245,16 +276,24 @@ def agent(obs_dict: dict) -> list[int]:
                         if field_counts[Lunatone] >= 1:
                             energy_required = 1
                             base_damage = 70
-                    
+
                     if base_damage <= 0:
                         continue
-                    
+
                     more_energy = False
                     energy_count = len(my_pokemon.energies)
-                    if a == 1 and i == 0 and energy_count >= 2 and not can_use_mega_brave:
+                    if (
+                        a == 1
+                        and i == 0
+                        and energy_count >= 2
+                        and not can_use_mega_brave
+                    ):
                         break
                     if energy_count < energy_required:
-                        if hand_counts[Basic_Fighting_Energy] >= 1 and not state.energyAttached:
+                        if (
+                            hand_counts[Basic_Fighting_Energy] >= 1
+                            and not state.energyAttached
+                        ):
                             energy_count += 1
                             if energy_count < energy_required:
                                 continue
@@ -279,10 +318,10 @@ def agent(obs_dict: dict) -> list[int]:
                         else:
                             score *= damage / op_pokemon.hp
                         score += base_score
-                            
+
                         if len(op_state.prize) <= prize:
                             score = 50000
-                        
+
                         if i == 0:
                             score += 220
                         if j == 0:
@@ -295,7 +334,7 @@ def agent(obs_dict: dict) -> list[int]:
                             plan.attack_index = a
                             plan.remain_hp = op_pokemon.hp - damage
                             plan.energy = more_energy
-    
+
     # Attach energy score
     def energy_score(pokemon: Pokemon, active: bool) -> int:
         energy_count = len(pokemon.energies)
@@ -335,11 +374,14 @@ def agent(obs_dict: dict) -> list[int]:
             score = 1  # Prefer "Yes"
         elif o.type == OptionType.CARD:
             card = get_card(obs, o.area, o.index, o.playerIndex)
-            if card != None:
+            if card is not None:
                 energy_count = 0
                 if isinstance(card, Pokemon):
                     energy_count = len(card.energies)
-                if context == SelectContext.SWITCH or context == SelectContext.TO_ACTIVE:
+                if (
+                    context == SelectContext.SWITCH
+                    or context == SelectContext.TO_ACTIVE
+                ):
                     # Selection of the Pokémon to send to the Active Spot
                     if o.playerIndex == my_index:
                         score += energy_count * 2
@@ -414,7 +456,7 @@ def agent(obs_dict: dict) -> list[int]:
                 elif context == SelectContext.ATTACH_FROM:
                     score = energy_score(card, o.area == AreaType.ACTIVE)
         elif o.type == OptionType.PLAY:
-            card = get_card(obs, AreaType.HAND, o.index, my_index)
+            card = require_card(obs, AreaType.HAND, o.index, my_index)
             data = card_table[card.id]
             if data.cardType == CardType.POKEMON:
                 score = 20000
@@ -435,7 +477,11 @@ def agent(obs_dict: dict) -> list[int]:
                     if state.supporterPlayed and plan.remain_hp <= 0:
                         score = -1
                     elif not can_attack:
-                        if not state.supporterPlayed and hand_counts[Carmine] > 0 and hand_counts[Lillie_Determination] == 0:
+                        if (
+                            not state.supporterPlayed
+                            and hand_counts[Carmine] > 0
+                            and hand_counts[Lillie_Determination] == 0
+                        ):
                             score = 3050
                         else:
                             score = -1
@@ -454,8 +500,8 @@ def agent(obs_dict: dict) -> list[int]:
                     if stadium_id == 0:
                         score = -1
         elif o.type == OptionType.ATTACH:
-            card = get_card(obs, AreaType.HAND, o.index, my_index)
-            pokemon = get_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
+            card = require_card(obs, AreaType.HAND, o.index, my_index)
+            pokemon = require_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
             if card.id == Hero_Cape:
                 score = 7000
                 if pokemon.id == Riolu:
@@ -471,12 +517,12 @@ def agent(obs_dict: dict) -> list[int]:
                     if plan.attacker == 1 + o.inPlayIndex and plan.energy:
                         score += 200
         elif o.type == OptionType.EVOLVE:
-            pokemon = get_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
+            pokemon = require_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
             score = 9000 + len(pokemon.energies)
             if pokemon.id == Makuhita and plan.target == 0:
                 score = -1
         elif o.type == OptionType.ABILITY:
-            card = get_card(obs, o.area, o.index, my_index)
+            card = require_card(obs, o.area, o.index, my_index)
             if card.id == 1267:  # Lumiose City
                 score = 1
             else:
@@ -498,11 +544,13 @@ def agent(obs_dict: dict) -> list[int]:
         scores.append(score)
 
     # Select in descending order of score
-    desc_indices = [i for i, _ in sorted(enumerate(scores), key=lambda x: x[1], reverse=True)]
+    desc_indices = [
+        i for i, _ in sorted(enumerate(scores), key=lambda x: x[1], reverse=True)
+    ]
     if context == SelectContext.MAIN:
         o = select.option[desc_indices[0]]
         if o.type == OptionType.ABILITY:
-            card = get_card(obs, o.area, o.index, my_index)
+            card = require_card(obs, o.area, o.index, my_index)
             if card.id == Lunatone:
                 ability_used = True
-    return desc_indices[:select.maxCount]
+    return desc_indices[: select.maxCount]

@@ -1,8 +1,18 @@
 import os
-import sys
 from collections import defaultdict
+from typing import Any
 
-from cg.api import AreaType, CardType, EnergyType, Observation, SelectContext, OptionType, Card, Pokemon, all_card_data, to_observation_class
+from cg.api import (
+    AreaType,
+    Card,
+    CardType,
+    Observation,
+    OptionType,
+    Pokemon,
+    SelectContext,
+    all_card_data,
+    to_observation_class,
+)
 
 """
 Alakazam Deck
@@ -26,29 +36,29 @@ all_card = all_card_data()
 card_table = {c.cardId: c for c in all_card}
 
 # Decklist
-Abra = 741              # x4
-Kadabra = 742            # x4
-Alakazam = 743           # x3
-Dunsparce = 305          # x3
-Dudunsparce = 66         # x2
-Fezandipiti_ex = 140     # x1
-Genesect = 142           # x1
-Psyduck = 858            # x1
-Shaymin = 343            # x1
-Rare_Candy = 1079        # x3
-Enhanced_Hammer = 1081   # x3
+Abra = 741  # x4
+Kadabra = 742  # x4
+Alakazam = 743  # x3
+Dunsparce = 305  # x3
+Dudunsparce = 66  # x2
+Fezandipiti_ex = 140  # x1
+Genesect = 142  # x1
+Psyduck = 858  # x1
+Shaymin = 343  # x1
+Rare_Candy = 1079  # x3
+Enhanced_Hammer = 1081  # x3
 Buddy_Buddy_Poffin = 1086  # x4
-Night_Stretcher = 1097   # x1
-Sacred_Ash = 1129        # x1
-Poke_Pad = 1152          # x4
-Lucky_Helmet = 1156      # x3
-Boss_Orders = 1182       # x2
-Hilda = 1225             # x4
-Dawn = 1231              # x4
-Battle_Cage = 1264       # x4
-Basic_Psychic_Energy = 5   # x2
+Night_Stretcher = 1097  # x1
+Sacred_Ash = 1129  # x1
+Poke_Pad = 1152  # x4
+Lucky_Helmet = 1156  # x3
+Boss_Orders = 1182  # x2
+Hilda = 1225  # x4
+Dawn = 1231  # x4
+Battle_Cage = 1264  # x4
+Basic_Psychic_Energy = 5  # x2
 Telepath_Psychic_Energy = 19  # x4
-Enriching_Energy = 13    # x1  (ACE SPEC)
+Enriching_Energy = 13  # x1  (ACE SPEC)
 
 # Opponent card IDs to watch for
 Duskull = 131
@@ -63,9 +73,9 @@ Mist_Energy = 11
 Rock_Fighting_Energy = 20
 
 # Attack IDs
-ATTACK_TELEPORTATION = 1070   # Abra: 10 dmg, cost {P}
+ATTACK_TELEPORTATION = 1070  # Abra: 10 dmg, cost {P}
 ATTACK_SUPER_PSY_BOLT = 1071  # Kadabra: 30 dmg, cost {P}
-ATTACK_POWERFUL_HAND = 1072   # Alakazam: 20 per card in hand, cost {P}
+ATTACK_POWERFUL_HAND = 1072  # Alakazam: 20 per card in hand, cost {P}
 
 # Card ID sets
 ABRA_LINE = {Abra, Kadabra, Alakazam}
@@ -77,7 +87,9 @@ ability_used_dudunsparce = False
 ability_used_fezandipiti = False
 
 
-def get_card(obs: Observation, area: AreaType, index: int, player_index: int) -> Pokemon | Card | None:
+def get_card(
+    obs: Observation, area: AreaType, index: int, player_index: int
+) -> Pokemon | Card | None:
     ps = obs.current.players[player_index]
     match area:
         case AreaType.DECK:
@@ -100,6 +112,12 @@ def get_card(obs: Observation, area: AreaType, index: int, player_index: int) ->
             return None
 
 
+def require_card(card: Pokemon | Card | None) -> Pokemon | Card:
+    if card is None:
+        raise ValueError("legal option referenced a missing card")
+    return card
+
+
 def prize_count(pokemon: Pokemon) -> int:
     data = card_table[pokemon.id]
     count = 3 if data.megaEx else 2 if data.ex else 1
@@ -120,7 +138,7 @@ def count_special_defense_energies(pokemon: Pokemon) -> int:
     return cnt
 
 
-def agent(obs_dict: dict) -> list[int]:
+def agent(obs_dict: dict[str, Any]) -> list[int]:
     obs = to_observation_class(obs_dict)
     if obs.select is None:
         return my_deck
@@ -140,9 +158,9 @@ def agent(obs_dict: dict) -> list[int]:
         ability_used_fezandipiti = False
 
     # ---- Count cards on field / hand / discard ----
-    field_counts = defaultdict(int)
-    hand_counts = defaultdict(int)
-    discard_counts = defaultdict(int)
+    field_counts: defaultdict[int, int] = defaultdict(int)
+    hand_counts: defaultdict[int, int] = defaultdict(int)
+    discard_counts: defaultdict[int, int] = defaultdict(int)
 
     my_field = []  # (field_index, pokemon) where 0=active, 1..=bench
     for card in my_state.active:
@@ -160,7 +178,9 @@ def agent(obs_dict: dict) -> list[int]:
     for card in my_state.discard:
         discard_counts[card.id] += 1
 
-    abra_line_on_field = field_counts[Abra] + field_counts[Kadabra] + field_counts[Alakazam]
+    abra_line_on_field = (
+        field_counts[Abra] + field_counts[Kadabra] + field_counts[Alakazam]
+    )
     dunsparce_line_on_field = field_counts[Dunsparce] + field_counts[Dudunsparce]
 
     # ---- Opponent field analysis ----
@@ -174,8 +194,10 @@ def agent(obs_dict: dict) -> list[int]:
 
     op_has_duskull = any(p.id == Duskull for p in op_all_pokemon)
     op_has_water_threat = any(
-        p.id in Slowpoke_IDs or p.id in Froakie_IDs
-        or p.id == Wellspring_Mask_Ogerpon_ex or p.id == N_Darumaka
+        p.id in Slowpoke_IDs
+        or p.id in Froakie_IDs
+        or p.id == Wellspring_Mask_Ogerpon_ex
+        or p.id == N_Darumaka
         for p in op_all_pokemon
     )
     op_has_dragapult_line = any(
@@ -185,9 +207,14 @@ def agent(obs_dict: dict) -> list[int]:
     # Detect if opponent has used ACE SPEC
     op_used_ace_spec = False
     for log in obs.logs:
-        if hasattr(log, 'cardId') and log.cardId is not None:
+        if hasattr(log, "cardId") and log.cardId is not None:
             cd = card_table.get(log.cardId)
-            if cd and cd.aceSpec and hasattr(log, 'playerIndex') and log.playerIndex == (1 - my_index):
+            if (
+                cd
+                and cd.aceSpec
+                and hasattr(log, "playerIndex")
+                and log.playerIndex == (1 - my_index)
+            ):
                 op_used_ace_spec = True
 
     stadium_id = 0
@@ -215,14 +242,18 @@ def agent(obs_dict: dict) -> list[int]:
     # ---- Estimate Powerful Hand damage range ----
     hand_size = len(my_state.hand) if my_state.hand else my_state.handCount
 
-    def estimate_hand_increase():
-        """Returns (min_increase, max_increase) of hand size this turn from draw effects."""
+    def estimate_hand_increase() -> tuple[int, int]:
+        """Return (min, max) hand-size increase this turn from draw effects."""
         min_inc = 0
         max_inc = 0
         for _, p in my_field:
             if p.id == Abra and hand_counts[Kadabra] > 0:
                 max_inc += 1  # evolve Kadabra: hand -1, draw +2 = net +1
-            elif p.id == Abra and hand_counts[Rare_Candy] > 0 and hand_counts[Alakazam] > 0:
+            elif (
+                p.id == Abra
+                and hand_counts[Rare_Candy] > 0
+                and hand_counts[Alakazam] > 0
+            ):
                 max_inc += 1  # Rare Candy + Alakazam: hand -2, draw +3 = net +1
             elif p.id == Kadabra and hand_counts[Alakazam] > 0:
                 max_inc += 2  # evolve Alakazam: hand -1, draw +3 = net +2
@@ -234,16 +265,20 @@ def agent(obs_dict: dict) -> list[int]:
             elif p.id == Fezandipiti_ex:
                 if not ability_used_fezandipiti:
                     max_inc += 3  # Flip the Script
-        if hand_counts[Fezandipiti_ex] > 0 and bench_free > 0 and field_counts[Fezandipiti_ex] == 0:
+        if (
+            hand_counts[Fezandipiti_ex] > 0
+            and bench_free > 0
+            and field_counts[Fezandipiti_ex] == 0
+        ):
             max_inc += 2  # play -1, ability +3 = net +2
 
         # Supporter (only 1 can be used)
         supporter_options = []
         if not state.supporterPlayed:
             if hand_counts[Hilda] > 0:
-                supporter_options.append(1)   # play -1, search +2 = net +1
+                supporter_options.append(1)  # play -1, search +2 = net +1
             if hand_counts[Dawn] > 0:
-                supporter_options.append(2)   # play -1, search +3 = net +2
+                supporter_options.append(2)  # play -1, search +3 = net +2
             if hand_counts[Boss_Orders] > 0:
                 supporter_options.append(-1)  # play -1 = net -1
         if supporter_options:
@@ -257,12 +292,10 @@ def agent(obs_dict: dict) -> list[int]:
 
     min_hand_inc, max_hand_inc = estimate_hand_increase()
     max_hand_size = hand_size + max_hand_inc
-    min_hand_size = hand_size + min_hand_inc
     max_damage = max_hand_size * 20
-    min_damage = min_hand_size * 20
 
     # ---- Target selection for attack ----
-    target_idx = -1       # 0 = active, 1.. = bench
+    target_idx = -1  # 0 = active, 1.. = bench
     target_pokemon = None
     target_use_boss = False
     target_can_kill = False
@@ -302,18 +335,36 @@ def agent(obs_dict: dict) -> list[int]:
                 candidates.append((oi, pkmn, pz, ck, hm_need))
 
             # Priority 1: kill wins the game
-            win_cands = [(oi, pk, pz, ck, hm) for oi, pk, pz, ck, hm in candidates if ck and my_prize_count <= pz]
+            win_cands = [
+                (oi, pk, pz, ck, hm)
+                for oi, pk, pz, ck, hm in candidates
+                if ck and my_prize_count <= pz
+            ]
             if win_cands:
                 # Among winners, prefer active (no boss needed), then highest HP
                 best = min(win_cands, key=lambda x: (0 if x[0] == 0 else 1, -x[1].hp))
-                target_idx, target_pokemon, target_prize_gain, target_can_kill, target_hammer_needed = best
+                (
+                    target_idx,
+                    target_pokemon,
+                    target_prize_gain,
+                    target_can_kill,
+                    target_hammer_needed,
+                ) = best
                 target_use_boss = target_idx != 0
             else:
                 # Priority 2: killable target with most prizes
-                killable = [(oi, pk, pz, ck, hm) for oi, pk, pz, ck, hm in candidates if ck]
+                killable = [
+                    (oi, pk, pz, ck, hm) for oi, pk, pz, ck, hm in candidates if ck
+                ]
                 if killable:
                     best = max(killable, key=lambda x: (x[2], x[1].hp))
-                    target_idx, target_pokemon, target_prize_gain, target_can_kill, target_hammer_needed = best
+                    (
+                        target_idx,
+                        target_pokemon,
+                        target_prize_gain,
+                        target_can_kill,
+                        target_hammer_needed,
+                    ) = best
                     target_use_boss = target_idx != 0
                 else:
                     # Priority 3: just hit active
@@ -334,11 +385,17 @@ def agent(obs_dict: dict) -> list[int]:
     # Do we need to attach energy to the active to retreat?
     need_retreat_energy = False
     if active_pokemon is not None and state.turn >= 2:
-        active_is_attacker = (active_id == Alakazam and active_has_psychic) or (use_kadabra_finish and active_id == Kadabra)
+        active_is_attacker = (active_id == Alakazam and active_has_psychic) or (
+            use_kadabra_finish and active_id == Kadabra
+        )
         if not active_is_attacker:
             # Check if there's a better attacker on bench
             has_bench_attacker = False
-            if use_kadabra_finish and field_counts[Kadabra] >= 1 and active_id != Kadabra:
+            if (
+                use_kadabra_finish
+                and field_counts[Kadabra] >= 1
+                and active_id != Kadabra
+            ):
                 has_bench_attacker = True
             elif field_counts[Alakazam] >= 1 and active_id != Alakazam:
                 has_bench_attacker = True
@@ -354,46 +411,74 @@ def agent(obs_dict: dict) -> list[int]:
     fez_hand_contribution = 0
     if field_counts[Fezandipiti_ex] >= 1 and not ability_used_fezandipiti:
         fez_hand_contribution = 3
-    elif hand_counts[Fezandipiti_ex] > 0 and bench_free > 0 and field_counts[Fezandipiti_ex] == 0:
+    elif (
+        hand_counts[Fezandipiti_ex] > 0
+        and bench_free > 0
+        and field_counts[Fezandipiti_ex] == 0
+    ):
         fez_hand_contribution = 2  # play -1, ability +3 = net +2
     need_fezandipiti_draw = False
     if target_pokemon is not None and target_can_kill and fez_hand_contribution > 0:
-        max_damage_without_fez = (max_hand_size - fez_hand_contribution - target_hammer_needed) * 20
+        max_damage_without_fez = (
+            max_hand_size - fez_hand_contribution - target_hammer_needed
+        ) * 20
         if max_damage_without_fez < target_pokemon.hp:
             need_fezandipiti_draw = True
 
-    # Also allow Fezandipiti if drawing could find key enablers (Boss, Rare Candy, Alakazam, Energy)
+    # Also allow Fezandipiti if drawing could find key enablers
+    # (Boss, Rare Candy, Alakazam, Energy)
     need_fezandipiti_for_setup = False
-    if target_pokemon is not None and target_can_kill and fez_hand_contribution > 0 and not need_fezandipiti_draw:
+    if (
+        target_pokemon is not None
+        and target_can_kill
+        and fez_hand_contribution > 0
+        and not need_fezandipiti_draw
+    ):
         # Missing Boss's Orders for bench target
-        missing_boss = (target_use_boss and hand_counts[Boss_Orders] == 0
-                        and not state.supporterPlayed)
+        missing_boss = (
+            target_use_boss
+            and hand_counts[Boss_Orders] == 0
+            and not state.supporterPlayed
+        )
         # Check if we have a ready attacker (Alakazam with psychic energy)
-        has_ready_attacker = (active_id == Alakazam and active_has_psychic)
+        has_ready_attacker = active_id == Alakazam and active_has_psychic
         if not has_ready_attacker:
             for _, p in my_field:
-                if p.id == Alakazam and any(ec.id in PSYCHIC_ENERGY_IDS for ec in p.energyCards):
+                if p.id == Alakazam and any(
+                    ec.id in PSYCHIC_ENERGY_IDS for ec in p.energyCards
+                ):
                     has_ready_attacker = True
                     break
         missing_attacker = False
         missing_energy = False
         if not has_ready_attacker:
             # Can we set up Alakazam this turn?
-            can_evolve_to_alakazam = (field_counts[Kadabra] >= 1 and hand_counts[Alakazam] >= 1)
-            can_rare_candy_alakazam = (field_counts[Abra] >= 1 and hand_counts[Rare_Candy] >= 1
-                                       and hand_counts[Alakazam] >= 1)
+            can_evolve_to_alakazam = (
+                field_counts[Kadabra] >= 1 and hand_counts[Alakazam] >= 1
+            )
+            can_rare_candy_alakazam = (
+                field_counts[Abra] >= 1
+                and hand_counts[Rare_Candy] >= 1
+                and hand_counts[Alakazam] >= 1
+            )
             if not can_evolve_to_alakazam and not can_rare_candy_alakazam:
                 # Missing evolution pieces
                 if field_counts[Kadabra] >= 1 and hand_counts[Alakazam] == 0:
                     missing_attacker = True
-                elif field_counts[Abra] >= 1 and (hand_counts[Rare_Candy] == 0 or hand_counts[Alakazam] == 0):
+                elif field_counts[Abra] >= 1 and (
+                    hand_counts[Rare_Candy] == 0 or hand_counts[Alakazam] == 0
+                ):
                     missing_attacker = True
             # Check if energy is available for the attacker
-            energy_in_hand = (hand_counts[Basic_Psychic_Energy] + hand_counts[Telepath_Psychic_Energy]
-                              + hand_counts[Enriching_Energy])
+            energy_in_hand = (
+                hand_counts[Basic_Psychic_Energy]
+                + hand_counts[Telepath_Psychic_Energy]
+                + hand_counts[Enriching_Energy]
+            )
             if not state.energyAttached and energy_in_hand == 0:
                 has_energized = any(
-                    p.id in ABRA_LINE and any(ec.id in PSYCHIC_ENERGY_IDS for ec in p.energyCards)
+                    p.id in ABRA_LINE
+                    and any(ec.id in PSYCHIC_ENERGY_IDS for ec in p.energyCards)
                     for _, p in my_field
                 )
                 if not has_energized:
@@ -455,7 +540,11 @@ def agent(obs_dict: dict) -> list[int]:
 
             elif context == SelectContext.SETUP_BENCH_POKEMON:
                 if card.id == Abra:
-                    cur = field_counts[Abra] + field_counts[Kadabra] + field_counts[Alakazam]
+                    cur = (
+                        field_counts[Abra]
+                        + field_counts[Kadabra]
+                        + field_counts[Alakazam]
+                    )
                     score = 200 if cur == 0 else 100 + (3 - cur) * 10
                 elif card.id == Dunsparce:
                     score = 150 if dunsparce_line_on_field == 0 else 50
@@ -463,11 +552,22 @@ def agent(obs_dict: dict) -> list[int]:
             elif context == SelectContext.TO_HAND:
                 score = 200 - hand_counts.get(card.id, 0) * 50
                 if card.id == Dudunsparce:
-                    score += 80 if (field_counts[Dunsparce] >= 1 and field_counts[Dudunsparce] == 0) else -50
+                    score += (
+                        80
+                        if (
+                            field_counts[Dunsparce] >= 1
+                            and field_counts[Dudunsparce] == 0
+                        )
+                        else -50
+                    )
                 elif card.id == Kadabra:
                     score += 70 if field_counts[Abra] >= 1 else -20
                 elif card.id == Alakazam:
-                    score += 60 if (field_counts[Kadabra] >= 1 or field_counts[Abra] >= 1) else -20
+                    score += (
+                        60
+                        if (field_counts[Kadabra] >= 1 or field_counts[Abra] >= 1)
+                        else -20
+                    )
                 elif card.id == Abra:
                     score += 50 if abra_line_on_field < 3 else -50
                 elif card.id == Dunsparce:
@@ -523,7 +623,7 @@ def agent(obs_dict: dict) -> list[int]:
                     score = 10
 
         elif o.type == OptionType.PLAY:
-            card = get_card(obs, AreaType.HAND, o.index, my_index)
+            card = require_card(get_card(obs, AreaType.HAND, o.index, my_index))
             data = card_table[card.id]
 
             if data.cardType == CardType.POKEMON:
@@ -552,10 +652,14 @@ def agent(obs_dict: dict) -> list[int]:
                     if need_fezandipiti_draw or need_fezandipiti_for_setup:
                         score += 80 if not is_early else 30
                     else:
-                        score = -1  # Don't play unless Flip the Script is needed to kill
+                        score = (
+                            -1
+                        )  # Don't play unless Flip the Script is needed to kill
 
                 elif card.id == Genesect:
-                    if not op_used_ace_spec and (hand_counts[Lucky_Helmet] > 0 or hand_counts[Poke_Pad] > 0):
+                    if not op_used_ace_spec and (
+                        hand_counts[Lucky_Helmet] > 0 or hand_counts[Poke_Pad] > 0
+                    ):
                         score += 100
                     else:
                         score = -1
@@ -604,22 +708,38 @@ def agent(obs_dict: dict) -> list[int]:
                         score = 14000 if abra_line_on_field < 3 else 12000
 
                 elif card.id == Rare_Candy:
-                    if field_counts[Abra] >= 1 and hand_counts[Alakazam] >= 1 and safe_draws >= 3:
+                    if (
+                        field_counts[Abra] >= 1
+                        and hand_counts[Alakazam] >= 1
+                        and safe_draws >= 3
+                    ):
                         score = 16000
                     else:
                         score = -1
 
                 elif card.id == Night_Stretcher:
-                    dis_abra = discard_counts[Abra] + discard_counts[Kadabra] + discard_counts[Alakazam]
+                    dis_abra = (
+                        discard_counts[Abra]
+                        + discard_counts[Kadabra]
+                        + discard_counts[Alakazam]
+                    )
                     if dis_abra >= 1:
                         score = 13000
-                    elif discard_counts[Basic_Psychic_Energy] + discard_counts[Telepath_Psychic_Energy] >= 1:
+                    elif (
+                        discard_counts[Basic_Psychic_Energy]
+                        + discard_counts[Telepath_Psychic_Energy]
+                        >= 1
+                    ):
                         score = 11000
                     else:
                         score = -1
 
                 elif card.id == Sacred_Ash:
-                    dis_abra = discard_counts[Abra] + discard_counts[Kadabra] + discard_counts[Alakazam]
+                    dis_abra = (
+                        discard_counts[Abra]
+                        + discard_counts[Kadabra]
+                        + discard_counts[Alakazam]
+                    )
                     if dis_abra >= 2:
                         score = 13500
                     elif dis_abra >= 1:
@@ -632,7 +752,10 @@ def agent(obs_dict: dict) -> list[int]:
                         score = 6500
                     else:
                         # Check if any opponent pokemon has special defense energy
-                        any_special = any(count_special_defense_energies(p) > 0 for p in op_all_pokemon)
+                        any_special = any(
+                            count_special_defense_energies(p) > 0
+                            for p in op_all_pokemon
+                        )
                         if any_special:
                             score = 5000
                         else:
@@ -668,8 +791,8 @@ def agent(obs_dict: dict) -> list[int]:
                         score = -1
 
         elif o.type == OptionType.ATTACH:
-            card = get_card(obs, AreaType.HAND, o.index, my_index)
-            pokemon = get_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
+            card = require_card(get_card(obs, AreaType.HAND, o.index, my_index))
+            pokemon = require_card(get_card(obs, o.inPlayArea, o.inPlayIndex, my_index))
 
             if card.id == Lucky_Helmet:
                 score = 7000
@@ -717,8 +840,8 @@ def agent(obs_dict: dict) -> list[int]:
                     score = -1
 
         elif o.type == OptionType.EVOLVE:
-            card = get_card(obs, AreaType.HAND, o.index, my_index)
-            pokemon = get_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
+            card = require_card(get_card(obs, AreaType.HAND, o.index, my_index))
+            pokemon = require_card(get_card(obs, o.inPlayArea, o.inPlayIndex, my_index))
             score = 9000
 
             if card.id == Alakazam:
@@ -763,7 +886,9 @@ def agent(obs_dict: dict) -> list[int]:
                 else:
                     score = -1
             elif card.id == Fezandipiti_ex:
-                if (need_fezandipiti_draw or need_fezandipiti_for_setup) and safe_draws >= 3:
+                if (
+                    need_fezandipiti_draw or need_fezandipiti_for_setup
+                ) and safe_draws >= 3:
                     score = 29000
                 else:
                     score = -1  # Don't use unless needed to kill target
@@ -775,9 +900,20 @@ def agent(obs_dict: dict) -> list[int]:
         elif o.type == OptionType.RETREAT:
             if active_id == Alakazam and active_has_psychic:
                 score = -1
-            elif use_kadabra_finish and active_id != Kadabra and field_counts[Kadabra] >= 1:
+            elif (
+                use_kadabra_finish
+                and active_id != Kadabra
+                and field_counts[Kadabra] >= 1
+            ):
                 score = 2500  # Retreat to bring Kadabra forward for finish
-            elif active_id in (Abra, Dunsparce, Dudunsparce, Psyduck, Shaymin, Genesect):
+            elif active_id in (
+                Abra,
+                Dunsparce,
+                Dudunsparce,
+                Psyduck,
+                Shaymin,
+                Genesect,
+            ):
                 if field_counts[Alakazam] >= 1 or field_counts[Kadabra] >= 1:
                     score = 2000
                 else:
@@ -800,7 +936,9 @@ def agent(obs_dict: dict) -> list[int]:
         scores.append(score)
 
     # Select in descending order of score
-    desc_indices = [i for i, _ in sorted(enumerate(scores), key=lambda x: x[1], reverse=True)]
+    desc_indices = [
+        i for i, _ in sorted(enumerate(scores), key=lambda x: x[1], reverse=True)
+    ]
 
     if context == SelectContext.MAIN:
         o = select.option[desc_indices[0]]
@@ -812,4 +950,4 @@ def agent(obs_dict: dict) -> list[int]:
                 elif card.id == Fezandipiti_ex:
                     ability_used_fezandipiti = True
 
-    return desc_indices[:select.maxCount]
+    return desc_indices[: select.maxCount]

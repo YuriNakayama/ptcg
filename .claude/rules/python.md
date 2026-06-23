@@ -15,14 +15,13 @@ For case-directory submit structure see `.claude/rules/backend/pipeline.md`. For
 ## Backend Module Architecture (`backend/src/**`)
 
 `backend/src/` holds the shared **development** libraries (not submitted to Kaggle).
-Each subdirectory is exposed as a top-level package via `[tool.hatch.build.targets.wheel] packages`, so imports are bare (`from utils.repo_root import ...`, `from dataset...`):
+Each subdirectory is exposed as a top-level package via `[tool.hatch.build.targets.wheel] packages`, so imports are bare (`from dataset...`, `from submit...`):
 
 ```
 backend/src/
   submit/          Kaggle submission packaging / validation / quota (python -m submit)
   dataset/         Selfplay & Kaggle-episode data pipeline (python -m dataset)
   evaluate/        Cross-case eval (metrics, vs_baseline, snapshot_update)
-  utils/           Shared utilities (repo_root, gpu_bench, etc.)
   simulate/        cabt 対戦シミュレーションのラッパー
   gpu/             GPU provider CLIs (one subpackage per provider):
     vast/          Vast.ai GPU pod control CLI (python -m gpu.vast)

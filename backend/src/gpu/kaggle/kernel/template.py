@@ -513,9 +513,7 @@ def _cell_collect_artifacts(ctx: RenderContext, run_dir: str) -> str:
 
     family = case_family(ctx.case)
     subdir = case_subdir(ctx.case)
-    src = (
-        f"/tmp/ptcg-repo/data/output/models/{family}/{subdir}/runs/{ctx.run_id}/"
-    )
+    src = f"/tmp/ptcg-repo/data/output/models/{family}/{subdir}/runs/{ctx.run_id}/"
     return (
         "# cell E: collect artifacts into run_dir\n"
         "import os, shutil, glob\n"

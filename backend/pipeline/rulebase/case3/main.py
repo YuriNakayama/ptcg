@@ -1,8 +1,17 @@
 import os
-import sys
 from collections import defaultdict
+from typing import Any
 
-from cg.api import AreaType, CardType, Observation, SelectContext, OptionType, Card, Pokemon, all_card_data, to_observation_class
+from cg.api import (
+    AreaType,
+    Card,
+    Observation,
+    OptionType,
+    Pokemon,
+    SelectContext,
+    all_card_data,
+    to_observation_class,
+)
 
 """
 Mega Abomasnow ex Deck
@@ -22,7 +31,7 @@ for i in range(60):
 
 # Fetch card metadata database and create an ID-to-Card lookup table
 all_card = all_card_data()
-card_table = {c.cardId:c for c in all_card}
+card_table = {c.cardId: c for c in all_card}
 
 # Decklist
 Kyogre = 721  # ×2
@@ -36,7 +45,9 @@ Surfing_Beach = 1262  # ×3
 Basic_Water_Energy = 3  # ×34
 
 
-def get_card(obs: Observation, area: AreaType, index: int, player_index: int) -> Pokemon | Card | None:
+def get_card(
+    obs: Observation, area: AreaType, index: int, player_index: int
+) -> Pokemon | Card | None:
     """Helper function to safely extract a Card or Pokemon object from specific zones."""
     ps = obs.current.players[player_index]
     match area:
@@ -59,17 +70,28 @@ def get_card(obs: Observation, area: AreaType, index: int, player_index: int) ->
         case _:
             return None
 
-def agent(obs_dict: dict) -> list[int]:
+
+def require_card(
+    obs: Observation, area: AreaType, index: int, player_index: int
+) -> Pokemon | Card:
+    """Like get_card but asserts presence (legal options always resolve to a card)."""
+    card = get_card(obs, area, index, player_index)
+    if card is None:
+        raise ValueError("legal option resolved to no card")
+    return card
+
+
+def agent(obs_dict: dict[str, Any]) -> list[int]:
     """Main Agent Function.
 
     Each element in the returned list must be >= 0 and < len(obs.select.option).
     The list length must be between obs.select.minCount and obs.select.maxCount (inclusive), with no duplicate elements.
-    
+
     Returns:
         list[int]: A list of option index.
     """
     obs = to_observation_class(obs_dict)
-    if obs.select == None:
+    if obs.select is None:
         # In the initial selection, the obs.select is None, and it is necessary to return the deck.
         # The deck is a list of 60 card IDs.
         # The deck must comply with the Pokémon Trading Card Game rules.
@@ -80,10 +102,16 @@ def agent(obs_dict: dict) -> list[int]:
     context = select.context
     my_index = state.yourIndex
     my_state = state.players[my_index]
-            
-    field_counts = defaultdict(int)  # Number of cards per card ID on the Bench and in the Active Spot
-    hand_counts = defaultdict(int)  # Number of cards per card ID in hand
-    discard_counts = defaultdict(int)  # Number of cards per card ID in discard pile
+
+    field_counts: defaultdict[int, int] = defaultdict(
+        int
+    )  # Number of cards per card ID on the Bench and in the Active Spot
+    hand_counts: defaultdict[int, int] = defaultdict(
+        int
+    )  # Number of cards per card ID in hand
+    discard_counts: defaultdict[int, int] = defaultdict(
+        int
+    )  # Number of cards per card ID in discard pile
 
     # A Pokémon ready to attack immediately
     bench_attacker_index0 = -1  # Mega Abomasnow ex
@@ -105,26 +133,30 @@ def agent(obs_dict: dict) -> list[int]:
 
     op_active_hp = 0  # The remaining HP of the opponent's Active Pokémon
     for card in state.players[1 - my_index].active:
-        if card == None:  # While game setup is in progress
+        if card is None:  # While game setup is in progress
             continue
         op_active_hp = card.hp
-    
+
     # If opponent HP <= (Basic Water Energy in discard pile * 20), Kyogre can KO.
     prefer_ky = op_active_hp <= 20 * discard_counts[Basic_Water_Energy]
     switch_index = -1
     for card in my_state.active:
-        if card == None:  # While game setup is in progress
+        if card is None:  # While game setup is in progress
             continue
         field_counts[card.id] += 1
         if card.id == Mega_Abomasnow_ex and len(card.energies) >= 2:
             if prefer_ky and bench_attacker_index1 >= 0:
-                switch_index = bench_attacker_index1  # Switching to Kyogre is preferable.
+                switch_index = (
+                    bench_attacker_index1  # Switching to Kyogre is preferable.
+                )
         elif card.id == Kyogre and len(card.energies) >= 1:
             if not prefer_ky and bench_attacker_index0 >= 0:
                 switch_index = bench_attacker_index0  # Switching to Mega Abomasnow ex is preferable.
         elif bench_attacker_index0 >= 0:
-            switch_index = bench_attacker_index0  # Switching to Mega Abomasnow ex is preferable.
-    
+            switch_index = (
+                bench_attacker_index0  # Switching to Mega Abomasnow ex is preferable.
+            )
+
     # Iterate over every possible option and assign a heuristic score.
     scores = []  # Score for each action
     for o in select.option:
@@ -135,22 +167,29 @@ def agent(obs_dict: dict) -> list[int]:
             score = 1  # Prefer "Yes"
         elif o.type == OptionType.CARD:
             card = get_card(obs, o.area, o.index, o.playerIndex)
-            if card != None:
+            if card is not None:
                 energy_count = 0
                 if isinstance(card, Pokemon):
                     energy_count = len(card.energies)
-                if (context == SelectContext.SWITCH
+                if (
+                    context == SelectContext.SWITCH
                     or context == SelectContext.TO_ACTIVE
-                    or context == SelectContext.SETUP_ACTIVE_POKEMON):
+                    or context == SelectContext.SETUP_ACTIVE_POKEMON
+                ):
                     # Selection of the Pokémon to send to the Active Spot
-                    score += energy_count * 2  # Prioritize Pokémon with Energy attached.
+                    score += (
+                        energy_count * 2
+                    )  # Prioritize Pokémon with Energy attached.
                     if o.index == switch_index:
                         score += 100
                     if card.id == Mega_Abomasnow_ex:
                         score += 20
                     elif card.id == Kyogre:
                         score += 10
-                elif context == SelectContext.TO_BENCH or context == SelectContext.TO_HAND:
+                elif (
+                    context == SelectContext.TO_BENCH
+                    or context == SelectContext.TO_HAND
+                ):
                     # When choosing a card to Bench or add to the hand.
                     if card.id == Snover:
                         if field_counts[card.id] >= 1:
@@ -160,7 +199,10 @@ def agent(obs_dict: dict) -> list[int]:
                         else:
                             score += 30
                     elif card.id == Mega_Abomasnow_ex:
-                        if field_counts[Snover] >= 1 and field_counts[card.id] + hand_counts[card.id] == 0:
+                        if (
+                            field_counts[Snover] >= 1
+                            and field_counts[card.id] + hand_counts[card.id] == 0
+                        ):
                             score += 100
                         else:
                             score += 10
@@ -186,10 +228,18 @@ def agent(obs_dict: dict) -> list[int]:
                         score += 500  # Prioritize discarding duplicate cards.
                     hand_counts[card.id] -= 1
         elif o.type == OptionType.PLAY:
-            card = get_card(obs, AreaType.HAND, o.index, my_index)
+            card = require_card(obs, AreaType.HAND, o.index, my_index)
             score = 10000
             if card.id == Ultra_Ball:
-                if hand_counts[Basic_Water_Energy] >= 3 or (my_state.handCount >= 4 and (field_counts[Mega_Abomasnow_ex] + hand_counts[Mega_Abomasnow_ex] == 0 or field_counts[Mega_Abomasnow_ex] + field_counts[Snover] == 0 or field_counts[Kyogre] == 0)):
+                if hand_counts[Basic_Water_Energy] >= 3 or (
+                    my_state.handCount >= 4
+                    and (
+                        field_counts[Mega_Abomasnow_ex] + hand_counts[Mega_Abomasnow_ex]
+                        == 0
+                        or field_counts[Mega_Abomasnow_ex] + field_counts[Snover] == 0
+                        or field_counts[Kyogre] == 0
+                    )
+                ):
                     # Only use if Water Energy is abundant or key cards are missing.
                     score = 4000
                 else:
@@ -200,12 +250,16 @@ def agent(obs_dict: dict) -> list[int]:
                 else:
                     score = 3000
             elif card.id == Lillie_Determination:
-                if field_counts[Snover] >= 1 and field_counts[Mega_Abomasnow_ex] == 0 and hand_counts[Mega_Abomasnow_ex] >= 1:
+                if (
+                    field_counts[Snover] >= 1
+                    and field_counts[Mega_Abomasnow_ex] == 0
+                    and hand_counts[Mega_Abomasnow_ex] >= 1
+                ):
                     score = -1
                 else:
                     score = 3100  # Prioritize over Carmine.
         elif o.type == OptionType.ATTACH:
-            pokemon = get_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
+            pokemon = require_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
             score = 5000
             energy_count = len(pokemon.energies)
             if energy_count == 0:
@@ -234,13 +288,17 @@ def agent(obs_dict: dict) -> list[int]:
                 if bench_attacker_index1 >= 0:
                     score -= 200
             if o.inPlayArea == AreaType.ACTIVE:
-                if bench_attacker_index0 >= 0 and bench_attacker_index1 >= 0 and energy_count <= 2:
+                if (
+                    bench_attacker_index0 >= 0
+                    and bench_attacker_index1 >= 0
+                    and energy_count <= 2
+                ):
                     score += 200
         elif o.type == OptionType.EVOLVE:
-            pokemon = get_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
+            pokemon = require_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
             score = 10000 + len(pokemon.energies)
         elif o.type == OptionType.ABILITY:
-            card = get_card(obs, o.area, o.index, my_index)
+            card = require_card(obs, o.area, o.index, my_index)
             if card.id == Surfing_Beach and switch_index >= 0:
                 score = 2000  # Prioritize over retreating.
             else:
@@ -263,5 +321,7 @@ def agent(obs_dict: dict) -> list[int]:
         scores.append(score)
 
     # Select in descending order of score
-    desc_indices = [i for i, _ in sorted(enumerate(scores), key=lambda x: x[1], reverse=True)]
-    return desc_indices[:select.maxCount]
+    desc_indices = [
+        i for i, _ in sorted(enumerate(scores), key=lambda x: x[1], reverse=True)
+    ]
+    return desc_indices[: select.maxCount]
