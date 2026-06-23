@@ -26,3 +26,34 @@
 独立系
 └── case4  Alakazam (ryotasueyoshi, LB 5th)
 ```
+
+## ローカル対戦勝率
+
+`cabt` エンジン上で全ペア総当たり、各ペア 200 戦（seat スワップで先攻/後攻を相殺、計 2000 戦）。実行は `dev/simulate roundrobin case1 case2 case3 case4 case5 -n 200`（linux/amd64 コンテナ、`infra/docker/README.md` 参照）。
+
+### 総合（2000 戦）
+
+| 順位 | Case | デッキ | 勝 - 敗 | 勝率 |
+|:---:|------|--------|:---:|---:|
+| 1 | case2 | Dragapult ex | 428 - 372 | **53.5%** |
+| 2 | case4 | Alakazam | 426 - 374 | 53.2% |
+| 3 | case5 | Dragapult ex (Phantom Dive) | 412 - 388 | 51.5% |
+| 4 | case1 | Mega Lucario ex | 387 - 413 | 48.4% |
+| 5 | case3 | Mega Abomasnow ex | 347 - 453 | 43.4% |
+
+### Head-to-head（行の case の対 列 勝率 %、各 200 戦）
+
+| 行＼列 | case1 | case2 | case3 | case4 | case5 |
+|------|---:|---:|---:|---:|---:|
+| case1 |  —   | 51.5 | 49.5 | 39.5 | 53.0 |
+| case2 | 48.5 |  —   | 53.0 | 60.5 | 52.0 |
+| case3 | 50.5 | 47.0 |  —   | 28.5 | 47.5 |
+| case4 | 60.5 | 39.5 | 71.5 |  —   | 41.5 |
+| case5 | 47.0 | 48.0 | 52.5 | 58.5 |  —   |
+
+- 接戦が多く、**勝率は対戦数に強く依存**する。n=20 では case2≈65% / case4 最下位だったが、n=200 で case2/case4 が拮抗し case4 が 2 位へ。少数戦の勝率は信頼しない。
+- 収束目安: 累積勝率が最終値 ±3% に収まる対戦数は全ペアで **n\*≤161**。粗い優劣（±5%）なら ~80 戦。
+- 相性は非推移的: case4 は case3 に圧勝（71.5%）するが case5 には負け越し（41.5%）。
+- 集計元: `data/output/simulate/pairs/*.jsonl`、推移図: `data/output/simulate/pairs_grid.png`。
+
+> Kaggle のラダーレーティング（提出タイミング依存の相対評価）はエージェント優劣の判断に用いない。上記ローカル対戦実績で評価する（`.claude/rules/backend/pipeline.md`）。

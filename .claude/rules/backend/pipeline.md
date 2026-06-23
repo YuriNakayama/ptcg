@@ -72,3 +72,17 @@ When building a model with reinforcement learning, run a match against a **fixed
 ## Evaluation metric interpretation
 
 Kaggle PTCG publicScore is a **relative metric** computed against other participants' submissions, and the opponent pool drifts over time, so **the same agent can produce very different publicScores depending on submission timing**. Do not use Kaggle-side numbers to judge the merit of a change. **Evaluate agents exclusively on local match results.**
+
+### How many matches to converge
+
+Local win-rate is a binomial estimate, so its noise shrinks only as `1/sqrt(N)`. From an empirical rulebase round-robin on `cabt` (5 cases, every pair at N=200, seat-swapped — see `pipeline/rulebase/README.md`), the cumulative win-rate settled within ±3% of its final value at **N\*≤161 for every pair**, and within ±5% by **~80 matches**. The slowest-converging pairs are the **near-even** ones (p≈0.5, where variance is maximal); lopsided match-ups (e.g. 70%+) settle earlier.
+
+Practical floors per match-up (seat-swapped, draws counted as 0.5):
+
+| Goal | Matches |
+|------|--------:|
+| Rough ordering (±5%) | ~80 |
+| Confident comparison (±3%) | ~160 |
+| Tight call between near-even agents (±2%) | ~300+ |
+
+Treat **<100 matches as inconclusive** for adopt/reject decisions, and do not draw conclusions about a close match-up from a single short run — re-run or extend N. (At N=20 the same round-robin put case4 last; at N=200 it was 2nd — a 20-match result is essentially noise.)
