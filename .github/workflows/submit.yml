@@ -1,4 +1,4 @@
-name: CD Kaggle Submit
+name: Submit
 
 on:
   workflow_dispatch:
