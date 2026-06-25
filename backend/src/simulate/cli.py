@@ -2,9 +2,14 @@
 
   match       run N cabt matches between two cases and print the win-rate
   roundrobin  run N matches for every unordered pair of the given cases
+  record      record (obs, action) pairs from a case agent for golden tests
+  plot-conv   plot one pair's cumulative win-rate convergence from match JSONL
+  plot-pairs  plot a grid of per-pair win-rate convergence from a JSONL dir
 
-The native cabt engine is Linux x86-64 only — run inside the linux/amd64
-container (see infra/docker/README.md). On macOS the import fails by design.
+match / roundrobin / record drive the native cabt engine (Linux x86-64 only) —
+run inside the linux/amd64 container (see backend/docker/README.md); on macOS the
+engine import fails by design. plot-conv / plot-pairs only read JSONL and run
+anywhere.
 """
 
 from __future__ import annotations
@@ -12,6 +17,7 @@ from __future__ import annotations
 import itertools
 import logging
 from collections import defaultdict
+from pathlib import Path
 
 import typer
 from rich.console import Console
@@ -90,8 +96,6 @@ def roundrobin(
         console.print(f"[bold]{a} vs {b}[/bold] (n={n})")
         pair = run_series(a, b, n=n, swap_seats=True)
         if jsonl_dir:
-            from pathlib import Path
-
             Path(jsonl_dir).mkdir(parents=True, exist_ok=True)
             _write_jsonl(f"{jsonl_dir}/{Path(a).name}_vs_{Path(b).name}.jsonl", pair)
         _print_table(f"{a} vs {b}", _tally(pair))
@@ -99,6 +103,52 @@ def roundrobin(
     _print_table(
         f"Round-robin leaderboard ({len(cases)} cases, n={n}/pair)", _tally(all_results)
     )
+
+
+@app.command()
+def record(
+    case: str = typer.Argument(..., help="case to record, e.g. case1"),
+    opponents: list[str] = typer.Option(
+        ["case1", "case2", "case3"],
+        "--opponents",
+        help="opponents to play (one match each)",
+    ),
+    max_records: int = typer.Option(400, "--max-records"),
+    out: Path = typer.Option(
+        Path("tests/unit/pipeline/rulebase/case1/snapshots"),
+        "--out",
+        help="output directory for <case>_golden.jsonl",
+    ),
+) -> None:
+    """Record (obs, action) pairs from CASE for a golden characterization test."""
+    from simulate.recording import record as record_case
+
+    record_case(case, opponents, max_records=max_records, out_dir=out)
+
+
+@app.command("plot-conv")
+def plot_conv(
+    jsonl: Path = typer.Argument(..., help="match JSONL from `match --jsonl`"),
+    out: Path = typer.Option(..., "--out", help="output PNG path"),
+    se_thresh: float = typer.Option(0.05, "--se-thresh"),
+    band: float = typer.Option(0.03, "--band"),
+) -> None:
+    """Plot one pair's cumulative win-rate convergence."""
+    from simulate.plots import plot_convergence
+
+    plot_convergence(jsonl, out, se_thresh=se_thresh, band=band)
+
+
+@app.command("plot-pairs")
+def plot_pairs_cmd(
+    pairs_dir: Path = typer.Argument(..., help="dir of <a>_vs_<b>.jsonl files"),
+    out: Path = typer.Option(..., "--out", help="output PNG path"),
+    band: float = typer.Option(0.03, "--band"),
+) -> None:
+    """Plot a grid of per-pair win-rate convergence."""
+    from simulate.plots import plot_pairs
+
+    plot_pairs(pairs_dir, out, band=band)
 
 
 def _write_jsonl(path: str, results: list[MatchResult]) -> None:
