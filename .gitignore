@@ -119,4 +119,4 @@ kaggle.json
 .claude/skills/*-workspace/
 
 # Vendored cabt engine (competition-provided, platform binaries)
-infra/docker/vendor/
+backend/docker/vendor/

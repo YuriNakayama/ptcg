@@ -3,7 +3,7 @@
 Loads rulebase/imitation/reinforce case agents from their `main.py` entrypoints
 and runs them against each other on the Kaggle `cabt` environment. The native
 `cg` engine bundled with `kaggle-environments` is Linux x86-64 only, so this
-package is intended to run inside the `infra/docker` linux/amd64 image, not on
+package is intended to run inside the `backend/docker` linux/amd64 image, not on
 macOS hosts.
 """
 
