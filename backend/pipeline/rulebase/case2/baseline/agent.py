@@ -1,0 +1,891 @@
+"""Dragapult ex agent.
+
+Advanced-level deck that sets up multiple knockouts to take at least three Prize
+cards in one turn with Phantom Dive. Faithful refactor of the original monolithic
+case2/main.py: heuristic logic is unchanged. The card-data table and deck are
+loaded lazily instead of at import time, and the former module globals (counts,
+serial set, prize list, attack plans, turn logs, can_* flags, ...) are gathered
+into a per-process `_Cache`, preserving the original cross-call semantics (the
+loader keeps `baseline` cached across matches in one process).
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from cg.api import (
+    AreaType,
+    Card,
+    CardType,
+    LogType,
+    Observation,
+    OptionType,
+    Pokemon,
+    SelectContext,
+    to_observation_class,
+)
+
+from .cards import (
+    UNNECESSARY,
+    Basic_Fire_Energy,
+    Basic_Psychic_Energy,
+    Boss_Orders,
+    Brock_Scouting,
+    Buddy_Buddy_Poffin,
+    Budew,
+    Crispin,
+    Crushing_Hammer,
+    Dragapult_ex,
+    Drakloak,
+    Dreepy,
+    Fezandipiti_ex,
+    Latias_ex,
+    Lillie_Determination,
+    Lucky_Helmet,
+    Meowth_ex,
+    Night_Stretcher,
+    Poke_Pad,
+    Rare_Candy,
+    Team_Rocket_Watchtower,
+    Ultra_Ball,
+    Unfair_Stamp,
+    card_table,
+)
+from .deck import load_deck
+from .scoring import no_damage_counter, no_damage_dex, pokemon_score, prize_count
+
+if TYPE_CHECKING:
+    from cg.api import Log
+
+
+class AttackPlan:
+    attack: int = 0
+    counter: list[int] = []
+
+
+@dataclass
+class _Cache:
+    """Per-process state surviving across `agent()` calls within one match.
+
+    Gathers the former module globals. Reset (cleared) at the start of a new
+    match, signalled by the deck-selection call.
+    """
+
+    can_switch: bool = False
+    can_attack: bool = False
+    can_main_attack: bool = False
+    can_energy_attach: bool = False
+    use_support: int = 0  # the Supporter card planned for use
+    bench_attacker: bool = False  # a Benched Pokémon is ready to attack
+    pre_turn_log: list[Log] = field(default_factory=list)
+    current_turn_log: list[Log] = field(default_factory=list)
+    prize: list[int] = field(default_factory=list)
+    card_counts: defaultdict[int, int] = field(default_factory=lambda: defaultdict(int))
+    serial_set: set[int] = field(default_factory=set)
+    plan_a: AttackPlan = field(default_factory=AttackPlan)
+    plan_b: AttackPlan = field(default_factory=AttackPlan)
+
+
+_cache = _Cache()
+
+
+def add_card_count(card: Card | Pokemon | None, my_index: int) -> None:
+    if card is None:
+        return
+    if isinstance(card, Pokemon) or card.playerIndex == my_index:
+        if card.serial not in _cache.serial_set:
+            _cache.card_counts[card.id] -= 1
+            _cache.serial_set.add(card.serial)
+    if isinstance(card, Pokemon):
+        for c in card.energyCards:
+            add_card_count(c, my_index)
+        for c in card.tools:
+            add_card_count(c, my_index)
+        for c in card.preEvolution:
+            add_card_count(c, my_index)
+
+
+def set_card_counts(obs: Observation, my_index: int) -> None:
+    _cache.card_counts.clear()
+    _cache.serial_set.clear()
+    for id in load_deck():
+        _cache.card_counts[id] += 1
+
+    state = obs.current
+    my_state = state.players[my_index]
+    for card in my_state.hand:
+        add_card_count(card, my_index)
+    for card in my_state.discard:
+        add_card_count(card, my_index)
+    for card in my_state.bench:
+        add_card_count(card, my_index)
+    for card in my_state.active:
+        add_card_count(card, my_index)
+    for card in state.stadium:
+        add_card_count(card, my_index)
+    if state.looking is not None:
+        for card in state.looking:
+            add_card_count(card, my_index)
+    add_card_count(obs.select.effect, my_index)
+
+
+def get_card(obs: Observation, area: AreaType, index: int, player_index: int) -> Any:
+    """Safely extract a Card or Pokemon object from a specific zone.
+
+    Typed as `Any` because it reads from the untyped cg engine state.
+    """
+    ps = obs.current.players[player_index]
+    match area:
+        case AreaType.DECK:
+            return obs.select.deck[index]
+        case AreaType.HAND:
+            return ps.hand[index]
+        case AreaType.DISCARD:
+            return ps.discard[index]
+        case AreaType.ACTIVE:
+            return ps.active[index]
+        case AreaType.BENCH:
+            return ps.bench[index]
+        case AreaType.PRIZE:
+            return ps.prize[index]
+        case AreaType.STADIUM:
+            return obs.current.stadium[index]
+        case AreaType.LOOKING:
+            return obs.current.looking[index]
+        case _:
+            return None
+
+
+def main_option_proc(obs: Observation, damage: int, ct: dict[int, Any]) -> None:
+    state = obs.current
+    select = obs.select
+    my_index = state.yourIndex
+    my_state = state.players[my_index]
+    op_state = state.players[1 - my_index]
+
+    _cache.can_switch = False
+    _cache.can_attack = False
+    _cache.can_main_attack = False
+    _cache.can_energy_attach = False
+    for o in select.option:
+        if o.type == OptionType.RETREAT:
+            _cache.can_switch = True
+        elif o.type == OptionType.ATTACK:
+            _cache.can_attack = True
+            if o.attackId == 154:  # Phantom Dive
+                _cache.can_main_attack = True
+
+    _cache.plan_a.attack = -1
+    _cache.plan_b.attack = -1
+    if not _cache.can_main_attack and not (_cache.bench_attacker and _cache.can_switch):
+        return
+
+    cards = [op_state.active[0]]
+    for pokemon in op_state.bench:
+        cards.append(pokemon)
+    counter_indices = []
+    ci = []
+    ci.append(0)
+    remain_damage = 60
+    while ci:
+        index = ci[-1]
+        hp = cards[index].hp
+        if remain_damage >= hp:
+            counter_indices.append(ci.copy())
+            if index < len(cards) - 1:
+                remain_damage -= hp
+                ci.append(index + 1)
+                continue
+        if index == len(cards) - 1:
+            ci.pop()
+            if ci:
+                remain_damage += cards[ci[-1]].hp
+        if ci:
+            ci[-1] += 1
+    counter_indices.append([])
+
+    remain_prize = len(my_state.prize)
+    plan_score = 0
+    for i, pokemon in enumerate(cards):
+        base_prize_count = 0
+        base_score = pokemon_score(pokemon, True, ct)
+        active_damage = 0 if no_damage_dex(pokemon.id) else damage
+        if pokemon.hp <= active_damage:
+            base_prize_count += prize_count(pokemon, True, ct)
+        else:
+            base_score *= active_damage / pokemon.hp
+        ci = []
+        max_score = base_score
+        if remain_prize <= base_prize_count:
+            max_score = 50000
+        else:
+            for indices in counter_indices:
+                if i in indices:
+                    continue
+                prize = base_prize_count
+                score = base_score
+                for index in indices:
+                    prize += prize_count(cards[index], False, ct)
+                    score += pokemon_score(cards[index], False, ct)
+                if remain_prize <= prize:
+                    score = 50000
+                else:
+                    if prize >= 2:
+                        if remain_prize <= 4:
+                            score -= 1200
+                    elif prize == 1:
+                        score -= 300
+                    else:
+                        score += 1200
+                if max_score < score:
+                    max_score = score
+                    ci = indices
+        if plan_score < max_score:
+            plan_score = max_score
+            _cache.plan_a.attack = i
+            _cache.plan_a.counter = ci
+        if i == 0:
+            _cache.plan_b.attack = _cache.plan_a.attack
+            _cache.plan_b.counter = _cache.plan_a.counter
+
+
+def agent(obs_dict: dict[str, object]) -> list[int]:
+    """Main Agent Function.
+
+    Each element in the returned list must be >= 0 and < len(obs.select.option).
+    The list length must be between obs.select.minCount and obs.select.maxCount
+    (inclusive), with no duplicate elements.
+    """
+    obs = to_observation_class(obs_dict)
+    if obs.select is None:
+        # Initial selection: obs.select is None and we must return the deck.
+        # The deck is a list of 60 card IDs that comply with the TCG rules. This
+        # also marks the start of a new match, so reset per-match state (the
+        # loader keeps `baseline` cached across matches in one process).
+        global _cache
+        _cache = _Cache()
+        return load_deck()
+
+    ct = card_table()
+    state = obs.current
+    select = obs.select
+    context = select.context
+    my_index = state.yourIndex
+    my_state = state.players[my_index]
+    op_state = state.players[1 - my_index]
+
+    if state.turn == 0:
+        _cache.prize.clear()
+        _cache.pre_turn_log.clear()
+        _cache.current_turn_log.clear()
+    else:
+        for log in obs.logs:
+            _cache.current_turn_log.append(log)
+            if log.type == LogType.TURN_END:
+                _cache.pre_turn_log = _cache.current_turn_log
+                _cache.current_turn_log = []
+
+    pre_ko = False
+    no_item = False
+    for log in _cache.pre_turn_log:
+        if log.type == LogType.ATTACK:
+            if log.attackId == 323:  # Itchy Pollen
+                no_item = True
+        elif log.type == LogType.MOVE_CARD:
+            if (
+                log.playerIndex == my_index
+                and (log.fromArea == AreaType.BENCH or log.fromArea == AreaType.ACTIVE)
+                and log.toArea == AreaType.DISCARD
+            ):
+                pre_ko = True
+
+    if select.deck is not None:
+        set_card_counts(obs, my_index)
+        for card in select.deck:
+            _cache.card_counts[card.id] -= 1
+        _cache.prize.clear()
+        for id in _cache.card_counts:
+            for _ in range(_cache.card_counts[id]):
+                _cache.prize.append(id)
+
+    set_card_counts(obs, my_index)
+    for id in _cache.prize:
+        _cache.card_counts[id] -= 1
+    deck_counts = _cache.card_counts
+
+    prize_diff = len(my_state.prize) - len(op_state.prize)
+
+    # Number of cards per card ID on the Bench and in the Active Spot
+    field_counts: defaultdict[int, int] = defaultdict(int)
+    # Number of cards per card ID in hand
+    hand_counts: defaultdict[int, int] = defaultdict(int)
+    # Number of cards per card ID in discard pile
+    discard_counts: defaultdict[int, int] = defaultdict(int)
+
+    active_id = 0
+    _cache.bench_attacker = False
+    can_evolve_dreepy = False
+    evolve_dreepy_count = 0
+    can_evolve_drakloak = False
+    damage = 200
+    for card in my_state.active:
+        if card is None:
+            continue
+        active_id = card.id
+        field_counts[card.id] += 1
+        if not card.appearThisTurn:
+            if card.id == Dreepy:
+                can_evolve_dreepy = True
+                evolve_dreepy_count += 1
+            elif card.id == Drakloak:
+                can_evolve_drakloak = True
+    for card in my_state.bench:
+        field_counts[card.id] += 1
+        if not card.appearThisTurn:
+            if card.id == Dreepy:
+                can_evolve_dreepy = True
+                evolve_dreepy_count += 1
+            elif card.id == Drakloak:
+                can_evolve_drakloak = True
+        if card.id == Dragapult_ex and len(card.energies) >= 2:
+            _cache.bench_attacker = True
+    main_pokemon_count = (
+        field_counts[Dreepy] + field_counts[Drakloak] + field_counts[Dragapult_ex]
+    )
+    no_more_dex = field_counts[Dragapult_ex] * 2 >= len(op_state.prize)
+
+    stadium_id = 0
+    for card in state.stadium:
+        stadium_id = card.id
+
+    support_count = 0
+
+    for card in my_state.discard:
+        discard_counts[card.id] += 1
+
+    def attach_score(attach_id: int, pokemon: Pokemon, active: bool) -> int:
+        energy_count = len(pokemon.energies)
+        if ct[attach_id].cardType == CardType.TOOL:
+            # Attach tool
+            score = 60000
+            if active:
+                score += 1000
+            return score
+
+        # Attach energy
+        if pokemon.id == Budew:
+            return -1
+        elif (
+            pokemon.id == Meowth_ex
+            or pokemon.id == Fezandipiti_ex
+            or pokemon.id == Latias_ex
+        ):
+            if (
+                active
+                and not _cache.can_switch
+                and not my_state.asleep
+                and not my_state.paralyzed
+            ):
+                if _cache.bench_attacker or field_counts[Budew] >= 1:
+                    return 22000
+                else:
+                    return 18000
+            else:
+                return -1
+        if active and _cache.can_main_attack:
+            return -1
+        score = 20000
+        if energy_count >= 2:
+            if (
+                active
+                and not _cache.can_switch
+                and not my_state.asleep
+                and not my_state.paralyzed
+            ):
+                score += 200
+            else:
+                return -1
+        elif energy_count == 1:
+            if attach_id == pokemon.energyCards[0].id:
+                return -1
+            if pokemon.id == Dragapult_ex:
+                score += 250
+            elif pokemon.id == Dreepy:
+                score -= 150
+            else:
+                score -= 200
+            if active:
+                score += 200
+        else:  # energy_count == 0
+            if active:
+                if _cache.bench_attacker:
+                    score += 400
+            else:
+                if pokemon.id == Dragapult_ex:
+                    score += 150
+                elif pokemon.id == Dreepy:
+                    score += 100
+                else:
+                    score += 50
+                if _cache.bench_attacker:
+                    score -= 200
+        if no_more_dex and (pokemon.id == Dreepy or pokemon.id == Drakloak):
+            score -= 500
+        return score
+
+    def hand_score(id: int, ignore_count: bool) -> float:
+        score: float = 0
+        if id == Dreepy:
+            if main_pokemon_count >= 3:
+                score = 1000
+            else:
+                score = 18000
+        elif id == Drakloak:
+            if can_evolve_dreepy:
+                score = 20000
+            else:
+                score = 3000
+        elif id == Dragapult_ex:
+            if no_more_dex:
+                score = UNNECESSARY
+            elif can_evolve_dreepy and hand_counts[Rare_Candy] >= 1 and not no_item:
+                score = 40000
+            elif can_evolve_drakloak:
+                if field_counts[id] == 0:
+                    score = 30000
+                elif field_counts[id] == 1:
+                    score = 10000
+                else:
+                    score = 50
+            else:
+                if field_counts[id] >= 2:
+                    score = 50
+                else:
+                    score = 2000
+        elif id == Fezandipiti_ex:
+            if pre_ko:
+                score = 50000
+            elif prize_diff <= -2:
+                score = 5
+            elif len(op_state.prize) == 1:
+                score = UNNECESSARY
+        elif id == Latias_ex:
+            if (
+                active_id == Fezandipiti_ex
+                or active_id == Meowth_ex
+                or active_id == Dreepy
+            ):
+                if field_counts[Drakloak] + field_counts[Dragapult_ex] == 0:
+                    score = 28000
+                else:
+                    score = 15000
+            else:
+                score = 10
+        elif id == Budew:
+            if (
+                field_counts[id] + field_counts[Drakloak] + field_counts[Dragapult_ex]
+                >= 1
+            ):
+                score = UNNECESSARY
+            elif state.turn >= 2:
+                score = 30000
+        elif id == Meowth_ex:
+            if (
+                support_count > hand_counts[Boss_Orders]
+                or stadium_id == Team_Rocket_Watchtower
+            ):
+                score = 5
+            elif state.supporterPlayed:
+                score = 40
+            else:
+                score = 35000
+        elif id == Rare_Candy:
+            if no_more_dex:
+                score = UNNECESSARY
+            elif can_evolve_dreepy and hand_counts[Dragapult_ex] >= 1:
+                score = 40000
+        elif id == Unfair_Stamp:
+            if pre_ko:
+                score = 80000
+            elif len(op_state.prize) == 1:
+                score = UNNECESSARY
+            else:
+                score = 80
+        elif id == Buddy_Buddy_Poffin:
+            count = deck_counts[Dreepy]
+            if count == 0:
+                score = UNNECESSARY
+            else:
+                if (
+                    state.turn <= 2
+                    and field_counts[Budew] == 0
+                    and deck_counts[Budew] >= 1
+                ):
+                    count += 1
+                if count >= 2:
+                    score = 35000
+        elif id == Night_Stretcher:
+            for i in discard_counts:
+                if discard_counts[i] >= 1:
+                    card_type = ct[i].cardType
+                    if (
+                        card_type == CardType.POKEMON
+                        or card_type == CardType.BASIC_ENERGY
+                    ):
+                        score = max(score, hand_score(i, ignore_count))
+        elif id == Crushing_Hammer:
+            score = 20
+        elif id == Ultra_Ball:
+            if main_pokemon_count <= 2 or field_counts[Dreepy] >= 1:
+                score = 70
+            else:
+                score = 5
+        elif id == Poke_Pad:
+            score = max(
+                hand_score(Dreepy, ignore_count), hand_score(Drakloak, ignore_count)
+            )
+        elif id == Lucky_Helmet:
+            score = 15
+        elif id == Boss_Orders:
+            if _cache.plan_a.attack > 0:
+                score = 60000
+        elif id == Crispin:
+            if not ignore_count or support_count == 0:
+                if (
+                    deck_counts[Basic_Fire_Energy] == 0
+                    or deck_counts[Basic_Psychic_Energy] == 0
+                ):
+                    score = 10
+                if (
+                    not _cache.can_main_attack
+                    and not _cache.bench_attacker
+                    and field_counts[Dragapult_ex] >= 1
+                ):
+                    score = 55000
+                else:
+                    score = 25000
+        elif id == Brock_Scouting:
+            if not ignore_count or support_count == 0:
+                if (
+                    state.turn == 2
+                    and field_counts[Budew] + field_counts[Latias_ex] == 0
+                ):
+                    score = 50000
+                else:
+                    score = 30000
+        elif id == Lillie_Determination:
+            if not ignore_count or support_count == 0:
+                score = 45000
+        elif id == Team_Rocket_Watchtower:
+            if stadium_id != 0 and stadium_id != Team_Rocket_Watchtower:
+                score = 4000
+        elif id == Basic_Fire_Energy or id == Basic_Psychic_Energy:
+            if _cache.can_main_attack and (
+                len(op_state.prize) <= 2
+                or (_cache.bench_attacker and len(op_state.prize) <= 4)
+            ):
+                score = UNNECESSARY
+            else:
+                max_score = -10000
+                for pokemon in my_state.active:
+                    if pokemon is None:
+                        continue
+                    max_score = max(max_score, attach_score(id, pokemon, True))
+                for pokemon in my_state.bench:
+                    max_score = max(max_score, attach_score(id, pokemon, False))
+                score = max_score - 5000
+                if _cache.can_main_attack or _cache.bench_attacker:
+                    score /= 10
+
+        if not ignore_count and hand_counts[id] > 0:
+            if id == Drakloak and hand_counts[id] < evolve_dreepy_count:
+                score -= 10
+            elif id == Dreepy:
+                score -= 100
+            else:
+                score -= 100000
+        return score
+
+    if context == SelectContext.MAIN:
+        main_option_proc(obs, damage, ct)
+
+        _cache.use_support = 0
+        if not state.supporterPlayed:
+            support_score: float = 0
+            for o in select.option:
+                if o.type == OptionType.PLAY:
+                    card = get_card(obs, AreaType.HAND, o.index, state.yourIndex)
+                    if ct[card.id].cardType == CardType.SUPPORTER:
+                        score = hand_score(card.id, True)
+                        if support_score < score:
+                            support_score = score
+                            _cache.use_support = card.id
+
+    hand_scores = []
+    negative_hand_count = 0
+    for card in my_state.hand:
+        score = hand_score(card.id, False)
+        hand_scores.append(score)
+        if score < 0:
+            negative_hand_count += 1
+        hand_counts[card.id] += 1
+        if ct[card.id].cardType == CardType.SUPPORTER and card.id != Boss_Orders:
+            support_count += 1
+
+    no_draw = (
+        my_state.deckCount <= 8
+    )  # Whether to restrict actions that reduce the deck
+    do_switch = not _cache.can_main_attack and (
+        _cache.bench_attacker
+        or (active_id != Budew and field_counts[Budew] >= 1 and state.turn >= 2)
+    )
+    effect_card_id = 0 if select.effect is None else select.effect.id
+    context_card_id = 0 if select.contextCard is None else select.contextCard.id
+
+    scores = []  # Score for each action
+    for o in select.option:
+        score = 0  # The default and baseline score is 0.
+        if o.type == OptionType.NUMBER:
+            score = o.number
+        elif o.type == OptionType.YES:
+            if context == SelectContext.IS_FIRST:
+                score = -1
+            else:
+                score = 1
+        elif o.type == OptionType.CARD:
+            card = get_card(obs, o.area, o.index, o.playerIndex)
+            if card is not None:
+                energy_count = 0
+                hp = 0
+                if isinstance(card, Pokemon):
+                    energy_count = len(card.energies)
+                    hp = card.hp
+                if (
+                    context == SelectContext.SWITCH
+                    or context == SelectContext.TO_ACTIVE
+                    or context == SelectContext.SETUP_ACTIVE_POKEMON
+                ):
+                    # Selection of the Pokémon to send to the Active Spot
+                    if o.playerIndex == my_index:
+                        if card.id == Dreepy:
+                            score += 10000
+                        elif card.id == Drakloak:
+                            if energy_count >= 1:
+                                score += 20000
+                            else:
+                                score -= 10000
+                        elif card.id == Dragapult_ex:
+                            score += 50000
+                        elif card.id == Budew:
+                            if context != SelectContext.SWITCH:
+                                score += 100000
+                            elif not _cache.bench_attacker:
+                                score += 30000
+                        elif card.id == Fezandipiti_ex:
+                            score -= 1000
+                        elif card.id == Meowth_ex:
+                            score -= 2000
+                    else:
+                        if _cache.plan_a.attack == o.index + 1:
+                            score += 100000
+                    score += energy_count * 1000
+                    score += hp
+                elif context == SelectContext.SETUP_BENCH_POKEMON:
+                    if my_index == state.firstPlayer or card.id != Dreepy:
+                        score = -1
+                elif (
+                    context == SelectContext.TO_BENCH
+                    or context == SelectContext.TO_HAND
+                ):
+                    score = hand_score(card.id, False)
+                    hand_counts[card.id] += 1
+                    if effect_card_id == Crispin:
+                        # Reverse scoring
+                        score = 100000 - hand_score(card.id, True)
+                elif context == SelectContext.DISCARD:
+                    hand_counts[card.id] -= 1
+                    if ct[card.id].cardType == CardType.SUPPORTER:
+                        support_count -= 1
+                    score = -hand_score(card.id, False)
+                elif (
+                    context == SelectContext.DAMAGE_COUNTER
+                    or context == SelectContext.DAMAGE_COUNTER_ANY
+                ):
+                    if hp > 0:
+                        score = 100000 - 10 * hp + pokemon_score(card, False, ct)
+                        if context == SelectContext.DAMAGE_COUNTER:
+                            if 210 <= hp <= 230:
+                                score += 20000 + hp * 20
+                                if o.area == AreaType.ACTIVE:
+                                    score += 10000
+                            elif 40 <= hp <= 90:
+                                score += 10000 + hp * 20
+                            elif hp <= 30:
+                                score += -10000 + hp * 20
+                            if card.id == 133 or card.id == 351:
+                                score += 30000
+                        else:
+                            index = o.index + 1
+                            if index in _cache.plan_b.counter:
+                                score += 100000
+                            else:
+                                remain_damage = select.remainDamageCounter * 10
+                                if 210 <= hp <= 200 + remain_damage:
+                                    score += 30000
+                                elif 20 <= hp <= 60 + remain_damage:
+                                    score += 10000
+                                elif hp == 10:
+                                    score -= 100000
+                            if no_damage_counter(card):
+                                score = -1
+                elif context == SelectContext.ATTACH_FROM:
+                    score = attach_score(
+                        context_card_id, card, o.area == AreaType.ACTIVE
+                    )
+                    if card.id == Dragapult_ex:
+                        score += 200
+        elif o.type == OptionType.ENERGY_CARD or o.type == OptionType.ENERGY:
+            # Discarding energy (Retreat or Crushing Hammer)
+            if o.playerIndex != state.yourIndex:
+                if o.area == AreaType.BENCH:
+                    score = 20
+                else:
+                    score = 10
+                card = get_card(obs, o.area, o.index, o.playerIndex)
+                if ct[card.id].cardType == CardType.SPECIAL_ENERGY:
+                    score += 1
+        elif o.type == OptionType.PLAY:
+            card = get_card(obs, AreaType.HAND, o.index, my_index)
+            card_score = hand_scores[o.index]
+            if card.id == Dreepy:
+                score = 51000
+            elif card.id == Fezandipiti_ex:
+                if card_score > 0:
+                    score = 53000
+                else:
+                    score = -1
+            elif card.id == Latias_ex:
+                if active_id != Drakloak and active_id != Dragapult_ex:
+                    score = 51000
+                else:
+                    score = -1
+            elif card.id == Budew:
+                if field_counts[Budew] == 0 and field_counts[Dragapult_ex] == 0:
+                    score = 52000
+                else:
+                    score = -1
+            elif card.id == Meowth_ex:
+                if state.supporterPlayed or stadium_id == Team_Rocket_Watchtower:
+                    score = -1
+                elif support_count == 0:
+                    score = 50000
+                elif (
+                    support_count == hand_counts[Boss_Orders]
+                    and not _cache.plan_a.attack <= 0
+                ):
+                    score = 50000
+                else:
+                    score = -1
+            elif card.id == Rare_Candy:
+                if no_more_dex:
+                    score = -1
+                else:
+                    score = 75000
+            elif card.id == Unfair_Stamp:
+                score = 15000
+            elif card.id == Night_Stretcher:
+                if card_score >= 18000:
+                    score = 42000
+                else:
+                    score = -1
+            elif card.id == Crushing_Hammer:
+                score = 40000
+            elif card.id == Boss_Orders:
+                if card.id == _cache.use_support:
+                    score = 35000
+                else:
+                    score = -1
+            elif card.id == Lillie_Determination:
+                if card.id == _cache.use_support:
+                    score = 14000
+                else:
+                    score = -1
+            elif card.id == Team_Rocket_Watchtower:
+                if stadium_id > 0 or state.turn == 1:
+                    score = 80000
+                else:
+                    score = -1
+            elif no_draw:
+                score = -1
+            elif card.id == Buddy_Buddy_Poffin:
+                if deck_counts[Dreepy] > 0:
+                    score = 46000
+                else:
+                    score = -1
+            elif card.id == Ultra_Ball:
+                if negative_hand_count >= 2:
+                    score = 44000
+                else:
+                    score = -1
+            elif card.id == Poke_Pad:
+                if deck_counts[Dreepy] + deck_counts[Drakloak] > 0:
+                    score = 45000
+                else:
+                    score = -1
+            elif card.id == Crispin or card.id == Brock_Scouting:
+                if card.id == _cache.use_support:
+                    score = 35000
+                else:
+                    score = -1
+        elif o.type == OptionType.ATTACH:
+            card = get_card(obs, o.area, o.index, my_index)
+            pokemon = get_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
+            score = attach_score(card.id, pokemon, o.inPlayArea == AreaType.ACTIVE)
+        elif o.type == OptionType.EVOLVE:
+            pokemon = get_card(obs, o.inPlayArea, o.inPlayIndex, my_index)
+            score += len(pokemon.energies)
+            if pokemon.id == Dreepy:
+                score += 30000
+            elif field_counts[Dragapult_ex] >= 2 or (
+                field_counts[Dragapult_ex] == 1 and len(op_state.prize) <= 2
+            ):
+                score = -1
+            else:
+                score += 70000
+        elif o.type == OptionType.ABILITY:
+            card = get_card(obs, o.area, o.index, my_index)
+            if no_draw:
+                score = -1
+            elif card.id == 1267:  # Lumiose City
+                score = 1
+            else:
+                score = 40000
+        elif o.type == OptionType.RETREAT:
+            if do_switch:
+                score = 10000
+            else:
+                score = -1
+        elif o.type == OptionType.ATTACK:
+            score = o.attackId
+
+        scores.append(score)
+
+    output = []
+    if len(scores) >= 1:
+        # Select in descending order of score
+        sorted_scores = sorted(enumerate(scores), key=lambda x: x[1], reverse=True)
+        for i in range(select.maxCount):
+            # If the score is negative, do not select it if skipping is possible
+            if (
+                sorted_scores[i][1] >= 0
+                or select.minCount > i
+                or (
+                    context != SelectContext.TO_BENCH
+                    and context != SelectContext.SETUP_BENCH_POKEMON
+                )
+            ):
+                output.append(sorted_scores[i][0])
+
+    return output
