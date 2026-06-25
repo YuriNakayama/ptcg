@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from typing import Any
 
 from simulate.loader import CaseAgent, load_case_agent
 
@@ -25,7 +26,7 @@ class MatchResult:
     winner: str | None
 
 
-def _make_cabt():
+def _make_cabt() -> Any:
     # Imported lazily so the module is importable on hosts without the engine.
     from kaggle_environments import make
 

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-AgentCallable = Callable[[dict], list[int]]
+AgentCallable = Callable[[dict[str, Any]], list[int]]
 
 _load_counter = 0
 

@@ -80,7 +80,7 @@ conflicts = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/submit", "src/dataset", "src/gpu", "src/evaluate", "src/utils", "src/simulate", "pipeline"]
+packages = ["src/submit", "src/dataset", "src/gpu", "src/evaluate", "src/simulate", "pipeline"]
 
 [build-system]
 requires = ["hatchling"]
@@ -153,6 +153,9 @@ exclude = [
     "venv",
     "pipeline/rulebase/case1/notebook",
     ".claude",
+    # Vendored 3rd-party cabt engine (ships cg.dll / libcg.so). BOM-prefixed,
+    # non-idiomatic upstream style — exempt from format/lint to avoid churn.
+    "docker/vendor",
 ]
 line-length = 88
 indent-width = 4
@@ -256,6 +259,9 @@ exclude = [
     ".claude",
     "poetry.lock",
     "__pycache__",
+    # Vendored 3rd-party cabt engine (cg.dll / libcg.so). Not our source;
+    # exempt from static type checking.
+    "docker/vendor",
     "pipeline/rulebase/case1/notebook",
     "tests/unit/pipeline/rulebase/case1/snapshots",
     # case8 evaluation scripts reference legacy class names that were renamed

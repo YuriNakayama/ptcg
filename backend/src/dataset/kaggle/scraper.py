@@ -372,7 +372,9 @@ def _fetch_all(
     flush_every: int,
     workers: int,
     checkpoint_every: int = 0,
+    checkpoint_interval_sec: float = 0.0,
     on_checkpoint: CheckpointCallback | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> tuple[int, int]:
     """Phase 2 を ThreadPoolExecutor で並列実行し、(records, replays) を返す。
 
@@ -380,6 +382,9 @@ def _fetch_all(
       で 60req/60s に制限される)。
     - 取得結果は main thread に集約され、buffer mutation は逐次実行される。
     - `flush_every` 件処理ごとに `_flush` を挟み、cancel/timeout 時の loss を抑える。
+    - checkpoint は「`checkpoint_every` 件ごと」OR「前回から
+      `checkpoint_interval_sec` 秒経過」のどちらかで発火する。取得速度が
+      遅くても wall-clock で 10 分に一度の永続化を保証する用途。
     - `workers=1` の場合は ThreadPool を作らず逐次実行 (テスト容易性のため)。
     """
 
@@ -390,12 +395,16 @@ def _fetch_all(
         logger.info("scrape phase=fetch nothing to download")
         return total_records, total_replays
     logger.info(
-        "scrape phase=fetch total=%d flush_every=%d workers=%d",
+        "scrape phase=fetch total=%d flush_every=%d workers=%d "
+        "checkpoint_every=%d checkpoint_interval_sec=%.0f",
         total,
         flush_every,
         workers,
+        checkpoint_every,
+        checkpoint_interval_sec,
     )
-    started = time.monotonic()
+    started = clock()
+    last_checkpoint_at = started
 
     # Heartbeat thread: 60秒ごとに「生きているか」と直近の進捗を出すことで、
     # GitHub Actions の job 完了まで見えないライブログでも stall 判別可能にする。
@@ -403,7 +412,7 @@ def _fetch_all(
 
     def _heartbeat() -> None:
         while not stop_heartbeat.wait(60.0):
-            elapsed = time.monotonic() - started
+            elapsed = clock() - started
             logger.info(
                 "scrape phase=fetch heartbeat elapsed=%ds fetched=%d failed=%d "
                 "buffered=%d",
@@ -427,9 +436,9 @@ def _fetch_all(
         )
 
     def _on_processed(idx: int) -> None:
-        nonlocal total_records, total_replays
+        nonlocal total_records, total_replays, last_checkpoint_at
         if idx == total or idx % progress_every == 0:
-            elapsed = time.monotonic() - started
+            elapsed = clock() - started
             pct = 100.0 * idx / total
             eta_sec = elapsed * (total - idx) / idx if idx > 0 else 0.0
             logger.info(
@@ -456,20 +465,25 @@ def _fetch_all(
                 written_replays,
                 total_records,
             )
-        if (
-            on_checkpoint is not None
-            and checkpoint_every > 0
-            and idx % checkpoint_every == 0
-        ):
-            try:
-                on_checkpoint(idx, total)
-            except Exception as exc:  # noqa: BLE001 — checkpoint failures are non-fatal
-                logger.warning(
-                    "scrape phase=fetch checkpoint failed at [%d/%d]: %s",
-                    idx,
-                    total,
-                    exc,
-                )
+        if on_checkpoint is None:
+            return
+        by_count = checkpoint_every > 0 and idx % checkpoint_every == 0
+        by_time = (
+            checkpoint_interval_sec > 0
+            and (clock() - last_checkpoint_at) >= checkpoint_interval_sec
+        )
+        if not (by_count or by_time):
+            return
+        last_checkpoint_at = clock()
+        try:
+            on_checkpoint(idx, total)
+        except Exception as exc:  # noqa: BLE001 — checkpoint failures are non-fatal
+            logger.warning(
+                "scrape phase=fetch checkpoint failed at [%d/%d]: %s",
+                idx,
+                total,
+                exc,
+            )
 
     try:
         if workers <= 1:
@@ -595,7 +609,9 @@ def fetch_with_plan(
     flush_every: int = 200,
     workers: int = 1,
     checkpoint_every: int = 0,
+    checkpoint_interval_sec: float = 0.0,
     on_checkpoint: CheckpointCallback | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> ScrapeResult:
     """Phase 1 で確定した plan を受け取り Phase 2 のみ実行する。"""
 
@@ -610,6 +626,11 @@ def fetch_with_plan(
     if checkpoint_every < 0:
         raise ValueError(
             f"checkpoint_every must be non-negative, got {checkpoint_every}"
+        )
+    if checkpoint_interval_sec < 0:
+        raise ValueError(
+            f"checkpoint_interval_sec must be non-negative, got "
+            f"{checkpoint_interval_sec}"
         )
 
     owns_session = session is None
@@ -635,7 +656,9 @@ def fetch_with_plan(
             flush_every=flush_every,
             workers=workers,
             checkpoint_every=checkpoint_every,
+            checkpoint_interval_sec=checkpoint_interval_sec,
             on_checkpoint=on_checkpoint,
+            clock=clock,
         )
         tail_records, tail_replays = _flush(acc, spec)
         records_written += tail_records
@@ -712,7 +735,9 @@ def run(
     flush_every: int = 200,
     workers: int = 1,
     checkpoint_every: int = 0,
+    checkpoint_interval_sec: float = 0.0,
     on_checkpoint: CheckpointCallback | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> ScrapeResult:
     """Scrape Kaggle episodes according to `spec` and persist records."""
 
@@ -729,6 +754,11 @@ def run(
     if checkpoint_every < 0:
         raise ValueError(
             f"checkpoint_every must be non-negative, got {checkpoint_every}"
+        )
+    if checkpoint_interval_sec < 0:
+        raise ValueError(
+            f"checkpoint_interval_sec must be non-negative, got "
+            f"{checkpoint_interval_sec}"
         )
 
     owns_session = session is None
@@ -770,7 +800,9 @@ def run(
             flush_every=flush_every,
             workers=workers,
             checkpoint_every=checkpoint_every,
+            checkpoint_interval_sec=checkpoint_interval_sec,
             on_checkpoint=on_checkpoint,
+            clock=clock,
         )
         tail_records, tail_replays = _flush(acc, spec)
         records_written += tail_records

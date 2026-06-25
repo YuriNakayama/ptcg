@@ -425,6 +425,56 @@ def test_fetch_with_plan_runs_checkpoint_callback(tmp_path: Path) -> None:
     assert captured == [(4, 10), (8, 10)]
 
 
+def test_fetch_with_plan_time_based_checkpoint(tmp_path: Path) -> None:
+    """checkpoint_every=0 でも checkpoint_interval_sec 経過で checkpoint が発火。"""
+
+    spec = _make_spec(tmp_path)
+    _, plan = scraper.plan_only(
+        spec,
+        session=MagicMock(),
+        rate_limit=_fast_bucket(),
+        leaderboard_fetcher=lambda _top: [_team(10)],
+        team_fetcher=lambda _s, _t: _team_response(),
+        episodes_lister=lambda _s, _sid: _listing(
+            [_episode(eid) for eid in range(1, 5)]
+        ),
+    )
+    # clock は呼ばれるたびに +10s 進む。interval=15s なので最初の 1〜2 episode
+    # 時点では発火せず、累積 15s を超えた段階で発火する。
+    ticks = iter(range(0, 100_000, 10))
+    captured: list[tuple[int, int]] = []
+
+    scraper.fetch_with_plan(
+        spec,
+        plan,
+        session=MagicMock(),
+        rate_limit=_fast_bucket(),
+        replay_fetcher=lambda _s, eid: _replay_response(eid),
+        run_id="rid",
+        flush_every=1,
+        checkpoint_every=0,
+        checkpoint_interval_sec=15.0,
+        on_checkpoint=lambda idx, total: captured.append((idx, total)),
+        clock=lambda: float(next(ticks)),
+    )
+    # 時間ベース checkpoint が少なくとも 1 回は発火している。
+    assert captured, "time-based checkpoint never fired"
+    assert all(total == 4 for _idx, total in captured)
+
+
+def test_fetch_with_plan_negative_interval_rejected(tmp_path: Path) -> None:
+    spec = _make_spec(tmp_path)
+    with pytest.raises(ValueError, match="checkpoint_interval_sec"):
+        scraper.fetch_with_plan(
+            spec,
+            [],
+            session=MagicMock(),
+            rate_limit=_fast_bucket(),
+            run_id="rid",
+            checkpoint_interval_sec=-1.0,
+        )
+
+
 def test_fetch_with_plan_parallel_workers_preserve_results(tmp_path: Path) -> None:
     """workers=4 でも 1 episode 1 record 1 replay を取りこぼさず永続化する。"""
 
