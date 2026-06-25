@@ -103,25 +103,60 @@ if [ ${#COPIED[@]} -gt 0 ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# cmux 連携: 新しい pane を開き、現在の Claude セッションを履歴ごと fork して
-# 起動する（セッション名 = ブランチ名）。
-# 必要条件がそろわない場合は静かにスキップ。
+# 指定の cwd で `claude --resume <id>` が解決できるセッション履歴ファイルの
+# パスを返す（存在すればパスを出力、存在しなければ何も出力しない）。
+#
+# Claude はセッション履歴を
+#   <config_dir>/projects/<cwd を - 区切りにしたもの>/<id>.jsonl
+# に保存し、`--resume` は *実行時の cwd* から導いたプロジェクトディレクトリ配下
+# だけを探す。worktree へ cd して resume する以上、worktree の cwd に対応する
+# ファイルが存在するかどうかで成否が決まる。
+# ---------------------------------------------------------------------------
+session_history_file() {
+  local cwd="$1" session_id="$2"
+  local config_dir="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"
+  # 絶対パスの "/" を "-" に置換（先頭の "/" も "-" になり先頭が "-" で始まる）。
+  local project_slug
+  project_slug="$(printf '%s' "$cwd" | sed 's#/#-#g')"
+  local f="${config_dir}/projects/${project_slug}/${session_id}.jsonl"
+  [ -f "$f" ] && printf '%s' "$f"
+}
+
+# ---------------------------------------------------------------------------
+# cmux 連携: 新しい pane を開き、Claude を起動する。
+# 現在のセッション履歴が worktree の cwd で resume 可能なら履歴ごと fork し、
+# そうでなければ警告を出して履歴なしの初期 claude を起動する（セッション名 =
+# ブランチ名）。必要条件がそろわない場合は静かにスキップ。
 # ---------------------------------------------------------------------------
 fork_claude_in_cmux_pane() {
   [ "${CMUX_FORK_CLAUDE}" = "1" ] || return 0
 
-  # cmux 内で実行されているか / claude / 現在のセッションIDが取れるか
+  # cmux 内で実行されているか / claude があるか
   if [ -z "${CMUX_SURFACE_ID:-}" ] || ! command -v cmux >/dev/null 2>&1; then
     echo "  (cmux 連携スキップ: cmux 外で実行されています)"
-    return 0
-  fi
-  if [ -z "${CLAUDE_CODE_SESSION_ID:-}" ]; then
-    echo "  (cmux 連携スキップ: 現在の Claude セッションIDが取得できません)"
     return 0
   fi
   if ! command -v claude >/dev/null 2>&1; then
     echo "  (cmux 連携スキップ: claude コマンドが見つかりません)"
     return 0
+  fi
+
+  # 履歴を引き継げるか事前検証する。
+  #   - セッションIDが取れない、または
+  #   - worktree の cwd に対応する履歴ファイルが存在しない
+  # 場合は resume せず、履歴なしの初期 claude を起動する。
+  local can_fork=0
+  if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
+    if [ -n "$(session_history_file "$WORKTREE_PATH" "$CLAUDE_CODE_SESSION_ID")" ]; then
+      can_fork=1
+    else
+      echo "  警告: セッション履歴が見つからないため fork せず初期状態で起動します。" >&2
+      echo "        session ID: ${CLAUDE_CODE_SESSION_ID}" >&2
+      echo "        探索先 cwd: ${WORKTREE_PATH}" >&2
+      echo "        （現在のセッションは別の作業ディレクトリで開始されている可能性があります）" >&2
+    fi
+  else
+    echo "  警告: 現在の Claude セッションIDが取得できないため初期状態で起動します。" >&2
   fi
 
   # 新しい pane を作成し、その surface ref を取得する。
@@ -137,20 +172,30 @@ fork_claude_in_cmux_pane() {
     return 0
   fi
 
-  # 新 pane で: ワークツリーへ cd → 現在のセッションを履歴ごと fork 起動。
-  #   --resume <id> --fork-session : 履歴を引き継ぎつつ新しいセッションIDで開始
-  #   -n <branch>                  : セッション名をブランチ名に設定
+  # 新 pane で: ワークツリーへ cd → claude 起動。
+  #   履歴あり: --resume <id> --fork-session で履歴を引き継ぎつつ新IDで開始
+  #   履歴なし: -n <branch> のみで初期状態から開始
   local cmd
-  printf -v cmd 'cd %q && claude --resume %q --fork-session -n %q\n' \
-    "$WORKTREE_PATH" "$CLAUDE_CODE_SESSION_ID" "$BRANCH_NAME"
+  if [ "$can_fork" = "1" ]; then
+    printf -v cmd 'cd %q && claude --resume %q --fork-session -n %q\n' \
+      "$WORKTREE_PATH" "$CLAUDE_CODE_SESSION_ID" "$BRANCH_NAME"
+  else
+    printf -v cmd 'cd %q && claude -n %q\n' \
+      "$WORKTREE_PATH" "$BRANCH_NAME"
+  fi
   cmux send --surface "$surface_ref" "$cmd" >/dev/null 2>&1 || {
     echo "  (cmux 連携: コマンド送信に失敗しました)"
     return 0
   }
 
   echo ""
-  echo "  cmux pane (${surface_ref}) で fork セッションを起動しました:"
-  echo "    セッション名: ${BRANCH_NAME}（履歴を引き継ぎ）"
+  if [ "$can_fork" = "1" ]; then
+    echo "  cmux pane (${surface_ref}) で fork セッションを起動しました:"
+    echo "    セッション名: ${BRANCH_NAME}（履歴を引き継ぎ）"
+  else
+    echo "  cmux pane (${surface_ref}) で初期セッションを起動しました:"
+    echo "    セッション名: ${BRANCH_NAME}（履歴なし）"
+  fi
 }
 
 fork_claude_in_cmux_pane
