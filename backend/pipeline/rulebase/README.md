@@ -4,6 +4,30 @@
 
 `docs/competition/20260622_notebooks.md` の有力ルールベースノートブックを取り込んだもの。
 
+## ディレクトリ構成
+
+各 case は `submit.md` 準拠の thin-wrapper + `baseline/` サブパッケージ構成:
+
+```
+caseN/
+├── main.py            # 12-15行の薄い entrypoint（sys.path.insert + from baseline.agent import agent）
+├── deck.csv           # 60枚デッキ
+└── baseline/
+    ├── agent.py       # agent 本体（盤面集計・スコアリング・per-turn 状態は _Cache に集約）
+    ├── cards.py       # card ID 定数 + 遅延 card_table()（初回呼び出しまで native を呼ばない）
+    ├── deck.py        # 遅延 load_deck()
+    └── scoring.py     # 純粋スコア関数（prize_count / pokemon_score 等。case3 は純粋関数が無く省略）
+```
+
+元のノートブックは `all_card_data()`（native `libcg.so`）を import 時に呼び、per-turn 状態を
+モジュールグローバルで保持していた。リファクタで (1) native 呼び出しを遅延化（mac でも import 可・
+テスト収集可）、(2) 可変グローバルを `_Cache` にカプセル化。**振る舞いは 1 手も変えていない**ことを
+characterization テスト（録画 obs → action の完全一致, 全 case 計 1,128 手）で保証。
+
+- 純粋ヘルパー unit: `tests/unit/pipeline/rulebase/caseN/test_scoring.py`（mac 実行可）
+- parity（golden 一致）: `tests/e2e/pipeline/rulebase/caseN/test_agent_parity.py`（Docker/engine 必須）
+- golden 録画: `dev/simulate record <case> --out <snapshots dir>`（Docker 内、`snapshots/*.jsonl`）
+
 ## Status table
 
 | Case | デッキ | 概要 | 出典ノートブック |
@@ -29,7 +53,7 @@
 
 ## ローカル対戦勝率
 
-`cabt` エンジン上で全ペア総当たり、各ペア 200 戦（seat スワップで先攻/後攻を相殺、計 2000 戦）。実行は `dev/simulate roundrobin case1 case2 case3 case4 case5 -n 200`（linux/amd64 コンテナ、`infra/docker/README.md` 参照）。
+`cabt` エンジン上で全ペア総当たり、各ペア 200 戦（seat スワップで先攻/後攻を相殺、計 2000 戦）。実行は `dev/simulate roundrobin case1 case2 case3 case4 case5 -n 200`（linux/amd64 コンテナ、`backend/docker/README.md` 参照）。
 
 ### 総合（2000 戦）
 
